@@ -216,6 +216,144 @@
     padding: 3px 6px;
 }
 
+.aitmt-provider-cost-badge {
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    margin: 8px 0 2px;
+    padding: 4px 8px;
+}
+
+.aitmt-provider-cost-badge.is-free {
+    background: #edfaef;
+    color: #0a7d20;
+}
+
+.aitmt-provider-cost-badge.is-usage {
+    background: #fff8e5;
+    color: #8a4b00;
+}
+
+.aitmt-provider-cost-badge.is-paid {
+    background: #fcf0f1;
+    color: #b32d2e;
+}
+
+.aitmt-provider-free-note,
+.aitmt-memory-first p {
+    margin: 4px 0 8px;
+}
+
+.aitmt-provider-safety {
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 5px;
+    margin-top: 10px;
+    padding: 8px 10px;
+}
+
+.aitmt-provider-safety summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.aitmt-provider-safety ul {
+    list-style: disc;
+    margin: 8px 0 8px 20px;
+}
+
+.aitmt-provider-doc-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 0;
+}
+
+.aitmt-cost-warning ul {
+    list-style: disc;
+    margin-left: 20px;
+}
+
+.aitmt-cost-warning form {
+    margin-top: 8px;
+}
+
+.aitmt-cost-estimator {
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    margin-top: 12px;
+    padding: 12px;
+}
+
+.aitmt-cost-estimator h4 {
+    margin: 0 0 6px;
+}
+
+.aitmt-cost-estimator-grid {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+.aitmt-cost-estimator-grid span {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 8px;
+}
+
+.aitmt-cost-estimator-grid strong {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.aitmt-provider-modal {
+    display: none;
+}
+
+.aitmt-provider-modal.is-open {
+    align-items: center;
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    position: fixed;
+    z-index: 100000;
+}
+
+.aitmt-provider-modal-backdrop {
+    background: rgba(0, 0, 0, .42);
+    inset: 0;
+    position: absolute;
+}
+
+.aitmt-provider-modal-dialog {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 20px 55px rgba(0, 0, 0, .25);
+    max-width: 560px;
+    padding: 22px;
+    position: relative;
+    width: calc(100% - 40px);
+}
+
+.aitmt-provider-modal-dialog h2 {
+    margin-top: 0;
+}
+
+.aitmt-provider-modal-list {
+    list-style: disc;
+    margin-left: 20px;
+}
+
+.aitmt-provider-modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 18px;
+}
+
 .aitmt-fallback-language-grid label,
 .aitmt-language-option {
     align-items: center;

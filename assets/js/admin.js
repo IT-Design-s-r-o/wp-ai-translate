@@ -17,12 +17,169 @@
                 options = Array.prototype.slice.call(document.querySelectorAll('.aitmt-language-option, .aitmt-fallback-language-grid label'));
             }
 
-            search.addEventListener('input', function () {
+            function optionSearchText(option) {
+                var input = option.querySelector ? option.querySelector('input[value]') : null;
+                var code = option.querySelector ? option.querySelector('code') : null;
+                var parts = [
+                    option.textContent || '',
+                    input ? input.value : '',
+                    code ? code.textContent : ''
+                ];
+
+                return parts.join(' ').toLowerCase();
+            }
+
+            function filterOptions() {
                 var needle = search.value.trim().toLowerCase();
 
                 options.forEach(function (option) {
-                    var text = option.textContent.toLowerCase();
+                    var text = optionSearchText(option);
                     option.classList.toggle('is-hidden', !!needle && text.indexOf(needle) === -1);
+                });
+            }
+
+            ['input', 'keyup', 'change', 'search'].forEach(function (eventName) {
+                search.addEventListener(eventName, filterOptions);
+            });
+            filterOptions();
+        });
+    }
+
+    function initProviderPricingNotice() {
+        var config = window.AITMT_ADMIN || {};
+        var providerSelects = Array.prototype.slice.call(document.querySelectorAll('select[name="aitmt_options[provider]"]'));
+
+        if (!providerSelects.length || !config.providers) {
+            return;
+        }
+
+        var previousValues = new WeakMap();
+
+        function dismissProvider(provider) {
+            if (!config.ajaxUrl || !config.nonce || !window.fetch) {
+                if (config.providers[provider]) {
+                    config.providers[provider].dismissed = true;
+                }
+                return Promise.resolve();
+            }
+
+            var body = new window.URLSearchParams();
+            body.append('action', 'aitmt_dismiss_provider_pricing_notice');
+            body.append('nonce', config.nonce);
+            body.append('provider', provider);
+
+            return window.fetch(config.ajaxUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+                body: body.toString()
+            }).then(function () {
+                if (config.providers[provider]) {
+                    config.providers[provider].dismissed = true;
+                }
+            }).catch(function () {
+                if (config.providers[provider]) {
+                    config.providers[provider].dismissed = true;
+                }
+            });
+        }
+
+        function ensureModal() {
+            var existing = document.querySelector('.aitmt-provider-modal');
+
+            if (existing) {
+                return existing;
+            }
+
+            var modal = document.createElement('div');
+            modal.className = 'aitmt-provider-modal';
+            modal.innerHTML = '<div class="aitmt-provider-modal-backdrop" data-aitmt-provider-cancel></div>' +
+                '<div class="aitmt-provider-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="aitmt-provider-modal-title">' +
+                '<h2 id="aitmt-provider-modal-title"></h2>' +
+                '<p class="aitmt-provider-modal-body"></p>' +
+                '<ul class="aitmt-provider-modal-list"></ul>' +
+                '<div class="aitmt-provider-modal-actions">' +
+                '<button type="button" class="button" data-aitmt-provider-cancel></button>' +
+                '<button type="button" class="button button-primary" data-aitmt-provider-continue></button>' +
+                '</div>' +
+                '</div>';
+            document.body.appendChild(modal);
+
+            return modal;
+        }
+
+        function showProviderModal(provider, onContinue, onCancel) {
+            var profile = config.providers[provider] || {};
+            var modal = ensureModal();
+            var title = modal.querySelector('#aitmt-provider-modal-title');
+            var body = modal.querySelector('.aitmt-provider-modal-body');
+            var list = modal.querySelector('.aitmt-provider-modal-list');
+            var continueButton = modal.querySelector('[data-aitmt-provider-continue]');
+            var cancelButtons = Array.prototype.slice.call(modal.querySelectorAll('[data-aitmt-provider-cancel]'));
+
+            title.textContent = (config.modalTitle || 'Provider Pricing Notice') + ': ' + (profile.label || provider);
+            body.textContent = config.modalBody || '';
+            continueButton.textContent = config.continueText || 'Continue';
+            cancelButtons.forEach(function (button) {
+                button.textContent = config.cancelText || 'Cancel';
+            });
+
+            list.innerHTML = '';
+            (profile.recommendations || []).slice(0, 6).forEach(function (item) {
+                var li = document.createElement('li');
+                li.textContent = item;
+                list.appendChild(li);
+            });
+
+            function close() {
+                modal.classList.remove('is-open');
+                continueButton.onclick = null;
+                cancelButtons.forEach(function (button) {
+                    button.onclick = null;
+                });
+            }
+
+            continueButton.onclick = function () {
+                continueButton.disabled = true;
+                dismissProvider(provider).then(function () {
+                    continueButton.disabled = false;
+                    close();
+                    onContinue();
+                });
+            };
+
+            cancelButtons.forEach(function (button) {
+                button.onclick = function () {
+                    close();
+                    onCancel();
+                };
+            });
+
+            modal.classList.add('is-open');
+        }
+
+        providerSelects.forEach(function (select) {
+            previousValues.set(select, select.value);
+
+            select.addEventListener('focus', function () {
+                previousValues.set(select, select.value);
+            });
+
+            select.addEventListener('change', function () {
+                var provider = select.value;
+                var previous = previousValues.get(select) || '';
+                var profile = config.providers[provider];
+
+                if (!profile || profile.dismissed) {
+                    previousValues.set(select, provider);
+                    return;
+                }
+
+                showProviderModal(provider, function () {
+                    previousValues.set(select, provider);
+                }, function () {
+                    select.value = previous;
+                    previousValues.set(select, previous);
                 });
             });
         });
@@ -110,6 +267,7 @@
 
     function initAdmin() {
         initLanguageSearch();
+        initProviderPricingNotice();
         initAdminMode();
         initMenuSwitcherMetabox();
     }

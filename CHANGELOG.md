@@ -4,6 +4,106 @@ All notable changes to AIT Multilingual Translate are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.39] - 2026-07-03
+
+### Added
+
+- Added safe-by-default provider guidance with pricing notices for OpenAI, Gemini, Grok/xAI, Google Translate, and DeepL.
+- Added provider setup assistants with quota, budget, model, and documentation links.
+- Added an API cost estimator panel and a global safety warning when plugin-side limits or expensive automation settings are unsafe.
+- Added free-quota recommendations and provider documentation shortcuts directly inside the provider configuration UI.
+- Added clearer release documentation for onboarding, setup wizard flow, frontend translation editing, scanner safety, translation matrix review, and provider usage controls.
+
+### Changed
+
+- New installs now use conservative plugin-side character limits, smaller batches, and disabled background/page-load translation behavior by default.
+- Provider cards now highlight free-tier, usage-based, or paid API expectations and emphasize Translation Memory reuse before provider calls.
+- Improved onboarding UX by steering new users toward safer queue-based translation, local Translation Memory reuse, and small batches before large provider runs.
+- Improved setup wizard messaging around provider keys, API cost expectations, and staging-first testing.
+- Improved frontend translation and translation editor guidance so administrators understand when saved translations, cache hits, or provider calls are used.
+- Improved scanner and translation matrix release notes to make cost, queue, and cleanup behavior easier to understand before bulk translation.
+
+### Fixed
+
+- Improved target-language search so language codes such as `ru` match the correct language.
+- Fixed release documentation gaps around safe API defaults, provider warnings, and cost-conscious translation workflows.
+- Improved performance guidance by emphasizing deduplication, Translation Memory, conservative batches, and disabled expensive automation defaults for new installs.
+
+## [0.3.38] - 2026-07-03
+
+### Added
+
+- Added a guarded cleanup action for queued strings collected from page-load discovery.
+- Added a Scanner warning when page-load collection is enabled on production sites.
+
+### Changed
+
+- Queue source reports now separate queued characters from historical total characters so old translated rows do not make current queue estimates look inflated.
+- Legacy rows with missing source metadata are now displayed as `Legacy/missing source` instead of an empty source label.
+
+### Fixed
+
+- Reduced confusion in Scanner and Usage reports where total historical characters could appear next to current queued counts.
+
+## [0.3.37] - 2026-07-02
+
+### Added
+
+- Added a technical queue cleanup action for queued rows that contain data URIs, base64 payloads, URLs, hashes, IDs, JSON/settings data, asset paths, code fragments, and other non-translatable strings.
+- Added skipped-string diagnostics with top rejection reasons and technical samples so admins can see why strings were blocked before provider calls.
+- Added additional unsafe page-load guards for customizer, Elementor preview, WooCommerce cart/checkout/add-to-cart/remove-item, filter, sort, and preview requests.
+
+### Changed
+
+- Translate All is now blocked when queued rows contain unknown or technical/non-translatable items.
+- Translate All estimates now show blocked technical rows/characters separately from billable unique source strings and target-language jobs.
+- Page-load collection no longer queues missing strings by default on new installs.
+
+### Fixed
+
+- Prevented `source_type=unknown` rows from being created when source metadata cannot be determined.
+- Prevented data URI, base64, CSS/JS, JSON settings, IDs, classes, hashes, URLs, emails, and low-letter-ratio strings from entering the translation queue.
+- Reduced the risk of accidental Google Cloud Translation API spend from repeated technical queue items.
+
+## [0.3.36] - 2026-07-02
+
+### Added
+
+- Added a queue debug report showing top queued source types, object IDs, field keys, target-language counts, duplicate hash groups, and the longest queued strings.
+- Added a guarded cleanup action for queued rows whose source metadata is missing or marked as `unknown`.
+
+### Changed
+
+- Translate All estimates now separate total queued rows, unique source strings, target-language jobs, billable characters, per-language character totals, and unknown rows that are blocked from provider calls.
+- Scanner guards now reject more technical/non-human strings such as JSON settings, classes, IDs, URLs, hashes, short values, pure numbers, and oversized strings before they can enter the queue.
+
+### Fixed
+
+- Blocked `source_type=unknown` queued rows from being sent to translation providers.
+- Prevented unsafe queue items from inflating Google Cloud Translation API estimates or running through Translate All.
+- Preserved source metadata for scan, page-load, menu, widget, taxonomy, post, meta, and Elementor queue items so queue reports can explain where rows came from.
+
+## [0.3.35] - 2026-07-02
+
+### Added
+
+- Added a queue lock with TTL so manual Translate All, cron, and background queue processing cannot run in parallel.
+- Added processing status handling, retry counters, last attempt timestamps, failed reasons, and stale processing recovery for queued translations.
+- Added provider usage logging and an admin usage report for daily/monthly provider character totals.
+- Added Translate All preflight estimates for strings, target languages, characters, and approximate Google Cloud Translation API cost.
+- Added source reporting for queued translations so admins can see whether queue items come from products, pages, Elementor, menus, widgets, taxonomies, SEO/meta, or site strings.
+
+### Changed
+
+- New installs now keep page-load translation, background queue processing, and scan-on-save disabled until explicitly enabled.
+- Draft translations are treated as existing translations and are not resent to providers by default.
+- Elementor scanning now focuses on visible human-readable fields instead of technical settings, CSS, IDs, URLs, or metadata.
+
+### Fixed
+
+- Reduced the risk of duplicate provider requests from overlapping queue runs, repeated scans, failed jobs, and already translated strings.
+- Added Google Cloud Translation API billing warnings and local quota checks before provider calls.
+
 ## [Unreleased]
 
 ### Planned

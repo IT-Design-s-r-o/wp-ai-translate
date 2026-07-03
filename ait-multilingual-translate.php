@@ -3,7 +3,7 @@
  * Plugin Name: AIT Multilingual Translate
  * Description: AI-powered multilingual translation plugin compatible with WooCommerce and Elementor, with SEO-friendly URLs and frontend editing support.
  * Plugin URI: https://wp-ai.itdesign.biz
- * Version: 0.3.33
+ * Version: 0.3.39
  * Author: sotter IT Design
  * Author URI: https://wp-ai.itdesign.biz
  * Text Domain: ait-multilingual-translate
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AITMT_VERSION', '0.3.33');
+define('AITMT_VERSION', '0.3.39');
 define('AITMT_PLUGIN_FILE', __FILE__);
 define('AITMT_PUBLIC_NAME', 'AIT Multilingual Translate');
 define('AITMT_PUBLIC_SLUG', 'ait-multilingual-translate');
@@ -75,6 +75,7 @@ function aitmt_register_fallback_admin()
     add_action('admin_init', 'aitmt_fallback_maybe_create_translation_table');
     add_action('admin_init', 'aitmt_fallback_maybe_flush_rewrites');
     add_action('admin_post_aitmt_save_settings', 'aitmt_fallback_save_settings_handler');
+    add_action('admin_post_aitmt_apply_safe_defaults', 'aitmt_fallback_apply_safe_defaults_handler');
     add_action('admin_post_aitmt_debug_settings', 'aitmt_fallback_debug_settings_handler');
     add_action('admin_post_aitmt_debug_test', 'aitmt_fallback_debug_test_handler');
     add_action('admin_post_aitmt_debug_clear', 'aitmt_fallback_debug_clear_handler');
@@ -92,9 +93,13 @@ function aitmt_register_fallback_admin()
     add_action('admin_post_aitmt_process_queue', 'aitmt_fallback_process_queue_handler');
     add_action('admin_post_aitmt_translate_all_queue', 'aitmt_fallback_translate_all_queue_handler');
     add_action('admin_post_aitmt_clear_queue', 'aitmt_fallback_clear_queue_handler');
+    add_action('admin_post_aitmt_clear_unknown_queue', 'aitmt_fallback_clear_unknown_queue_handler');
+    add_action('admin_post_aitmt_clear_technical_queue', 'aitmt_fallback_clear_technical_queue_handler');
+    add_action('admin_post_aitmt_clear_page_load_queue', 'aitmt_fallback_clear_page_load_queue_handler');
     add_action('wp_ajax_aitmt_save_translation', 'aitmt_fallback_ajax_save_translation');
     add_action('wp_ajax_aitmt_fallback_save_translation', 'aitmt_fallback_ajax_save_translation');
     add_action('wp_ajax_aitmt_auto_translate_frontend', 'aitmt_fallback_ajax_auto_translate_frontend');
+    add_action('wp_ajax_aitmt_dismiss_provider_pricing_notice', 'aitmt_fallback_ajax_dismiss_provider_pricing_notice');
     add_action('init', 'aitmt_fallback_register_rewrites');
     add_filter('request', 'aitmt_fallback_filter_language_request', 0);
     add_filter('query_vars', 'aitmt_fallback_query_vars');
@@ -273,6 +278,15 @@ function aitmt_fallback_admin_menu()
 
     add_submenu_page(
         AITMT_PUBLIC_SLUG,
+        __('Usage', 'ait-multilingual-translate'),
+        __('Usage', 'ait-multilingual-translate'),
+        'manage_options',
+        'ait-multilingual-translate-usage',
+        'aitmt_fallback_usage_page'
+    );
+
+    add_submenu_page(
+        AITMT_PUBLIC_SLUG,
         __('Report Bug', 'ait-multilingual-translate'),
         __('Report Bug', 'ait-multilingual-translate'),
         'manage_options',
@@ -435,6 +449,7 @@ function aitmt_fallback_admin_page_slugs()
         AITMT_PUBLIC_SLUG,
         'ait-multilingual-translate-translations',
         'ait-multilingual-translate-scanner',
+        'ait-multilingual-translate-usage',
         'ait-multilingual-translate-report-bug',
         'ait-multilingual-translate-feedback',
         'ait-multilingual-translate-onboarding',
@@ -471,6 +486,7 @@ function aitmt_fallback_enqueue_admin_assets($hook)
 
     wp_enqueue_style('aitmt-admin', AITMT_PLUGIN_URL . 'assets/css/admin.css', array(), AITMT_VERSION);
     wp_enqueue_script('aitmt-admin', AITMT_PLUGIN_URL . 'assets/js/admin.js', array(), AITMT_VERSION, true);
+    wp_localize_script('aitmt-admin', 'AITMT_ADMIN', aitmt_fallback_admin_script_data());
 
     $admin_css = aitmt_fallback_asset_contents('assets/css/admin.css');
     wp_add_inline_style('aitmt-admin', $admin_css ? $admin_css : aitmt_fallback_admin_inline_css());
@@ -478,6 +494,30 @@ function aitmt_fallback_enqueue_admin_assets($hook)
 
     $admin_js = aitmt_fallback_asset_contents('assets/js/admin.js');
     wp_add_inline_script('aitmt-admin', $admin_js ? $admin_js : aitmt_fallback_admin_inline_script(), 'after');
+}
+
+function aitmt_fallback_admin_script_data()
+{
+    $providers = array();
+    foreach (array('openai', 'gemini', 'grok', 'google_translate', 'deepl') as $provider) {
+        $profile = aitmt_fallback_provider_pricing_profile($provider);
+        $providers[$provider] = array(
+            'label' => aitmt_fallback_provider_label($provider),
+            'badge' => isset($profile['badge_text']) ? (string) $profile['badge_text'] : '',
+            'dismissed' => (bool) get_user_meta(get_current_user_id(), 'aitmt_provider_pricing_notice_' . $provider, true),
+            'recommendations' => isset($profile['recommendations']) ? array_values((array) $profile['recommendations']) : array(),
+        );
+    }
+
+    return array(
+        'ajaxUrl' => admin_url('admin-ajax.php'),
+        'nonce' => wp_create_nonce('aitmt_provider_notice'),
+        'providers' => $providers,
+        'modalTitle' => __('Provider Pricing Notice', 'ait-multilingual-translate'),
+        'modalBody' => __('This provider may require a paid API account. Before translating your website, configure a free tier if available, daily quota, monthly budget, and billing alerts. AIT Multilingual Translate minimizes API usage with Translation Memory, cache reuse, duplicate detection, and small batches.', 'ait-multilingual-translate'),
+        'continueText' => __('Continue', 'ait-multilingual-translate'),
+        'cancelText' => __('Cancel', 'ait-multilingual-translate'),
+    );
 }
 
 function aitmt_fallback_admin_inline_css()
@@ -550,6 +590,41 @@ function aitmt_fallback_save_settings_handler()
 
     wp_safe_redirect(add_query_arg('settings-updated', 'true', admin_url('admin.php?page=' . AITMT_PUBLIC_SLUG)));
     exit;
+}
+
+function aitmt_fallback_apply_safe_defaults_handler()
+{
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html__('Permission denied.', 'ait-multilingual-translate'));
+    }
+
+    check_admin_referer('aitmt_apply_safe_defaults');
+
+    $options = aitmt_fallback_options();
+    $options = array_merge($options, aitmt_fallback_safe_api_defaults());
+
+    update_option('aitmt_options', $options, false);
+    aitmt_fallback_sync_cron_schedule();
+
+    wp_safe_redirect(add_query_arg('aitmt_safe_defaults', '1', admin_url('admin.php?page=' . AITMT_PUBLIC_SLUG . '#aitmt-provider')));
+    exit;
+}
+
+function aitmt_fallback_ajax_dismiss_provider_pricing_notice()
+{
+    check_ajax_referer('aitmt_provider_notice', 'nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(array('message' => __('Permission denied.', 'ait-multilingual-translate')), 403);
+    }
+
+    $provider = isset($_POST['provider']) ? sanitize_key(wp_unslash((string) $_POST['provider'])) : '';
+    if (!in_array($provider, array('openai', 'gemini', 'grok', 'google_translate', 'deepl'), true)) {
+        wp_send_json_error(array('message' => __('Invalid provider.', 'ait-multilingual-translate')), 400);
+    }
+
+    update_user_meta(get_current_user_id(), 'aitmt_provider_pricing_notice_' . $provider, '1');
+    wp_send_json_success(array('provider' => $provider));
 }
 
 function aitmt_fallback_register_rewrites()
@@ -1490,12 +1565,18 @@ function aitmt_fallback_sanitize($input)
     $provider = isset($input['provider']) ? sanitize_key((string) $input['provider']) : 'openai';
     $provider = in_array($provider, $allowed_providers, true) ? $provider : 'openai';
     $selector_style = isset($input['selector_style']) && 'list' === $input['selector_style'] ? 'list' : 'dropdown';
-    $max_segments = isset($input['max_segments_per_request']) ? absint($input['max_segments_per_request']) : 40;
+    $max_segments = isset($input['max_segments_per_request']) ? absint($input['max_segments_per_request']) : 5;
     $max_segments = min(100, max(1, $max_segments));
-    $daily_limit = isset($input['quota_daily_chars']) ? absint($input['quota_daily_chars']) : 0;
-    $monthly_limit = isset($input['quota_monthly_chars']) ? absint($input['quota_monthly_chars']) : 0;
-    $max_chars_per_request = isset($input['max_chars_per_request']) ? absint($input['max_chars_per_request']) : 0;
-    $estimated_cost_limit = isset($input['estimated_cost_limit']) ? (float) str_replace(',', '.', sanitize_text_field((string) $input['estimated_cost_limit'])) : 0.0;
+    $queue_lock_ttl = isset($input['queue_lock_ttl']) ? absint($input['queue_lock_ttl']) : 600;
+    $queue_lock_ttl = min(DAY_IN_SECONDS, max(60, $queue_lock_ttl));
+    $processing_ttl = isset($input['processing_ttl']) ? absint($input['processing_ttl']) : 900;
+    $processing_ttl = min(DAY_IN_SECONDS, max(120, $processing_ttl));
+    $retry_limit = isset($input['retry_limit']) ? absint($input['retry_limit']) : 3;
+    $retry_limit = min(10, max(1, $retry_limit));
+    $daily_limit = isset($input['quota_daily_chars']) ? absint($input['quota_daily_chars']) : 5000;
+    $monthly_limit = isset($input['quota_monthly_chars']) ? absint($input['quota_monthly_chars']) : 50000;
+    $max_chars_per_request = isset($input['max_chars_per_request']) ? absint($input['max_chars_per_request']) : 2000;
+    $estimated_cost_limit = isset($input['estimated_cost_limit']) ? (float) str_replace(',', '.', sanitize_text_field((string) $input['estimated_cost_limit'])) : 0.02;
     $estimated_cost_limit = max(0, $estimated_cost_limit);
     $translation_temperature = isset($input['translation_temperature']) ? (float) str_replace(',', '.', sanitize_text_field((string) $input['translation_temperature'])) : 0.1;
     $translation_temperature = max(0, min(1, $translation_temperature));
@@ -1549,6 +1630,9 @@ function aitmt_fallback_sanitize($input)
         'frontend_editor' => empty($input['frontend_editor']) ? '0' : '1',
         'donation_coffee_url' => empty($input['donation_coffee_url']) ? '' : esc_url_raw((string) $input['donation_coffee_url']),
         'donation_paypal_url' => empty($input['donation_paypal_url']) ? '' : esc_url_raw((string) $input['donation_paypal_url']),
+        'queue_lock_ttl' => $queue_lock_ttl,
+        'processing_ttl' => $processing_ttl,
+        'retry_limit' => $retry_limit,
     );
 }
 
@@ -1678,10 +1762,10 @@ function aitmt_fallback_default_options()
         'google_translate_api_key' => '',
         'deepl_api_key' => '',
         'deepl_plan' => 'free',
-        'quota_daily_chars' => 0,
-        'quota_monthly_chars' => 0,
-        'max_chars_per_request' => 0,
-        'estimated_cost_limit' => 0,
+        'quota_daily_chars' => 5000,
+        'quota_monthly_chars' => 50000,
+        'max_chars_per_request' => 2000,
+        'estimated_cost_limit' => 0.02,
         'translation_temperature' => 0.1,
         'quality_mode' => 'cheap',
         'translation_mode' => 'neutral',
@@ -1690,12 +1774,12 @@ function aitmt_fallback_default_options()
         'hide_default_language' => '1',
         'auto_translate' => '1',
         'translate_on_page_load' => '0',
-        'queue_missing' => '1',
-        'scan_on_save' => '1',
+        'queue_missing' => '0',
+        'scan_on_save' => '0',
         'cron_enabled' => '0',
         'draft_mode' => '0',
         'translate_attributes' => '1',
-        'max_segments_per_request' => 40,
+        'max_segments_per_request' => 5,
         'selector_style' => 'dropdown',
         'selector_show_flags' => '0',
         'selector_show_names' => '1',
@@ -1706,6 +1790,28 @@ function aitmt_fallback_default_options()
         'frontend_editor' => '1',
         'donation_coffee_url' => '',
         'donation_paypal_url' => 'https://paypal.me/wpaitranslate',
+        'queue_lock_ttl' => 600,
+        'processing_ttl' => 900,
+        'retry_limit' => 3,
+    );
+}
+
+function aitmt_fallback_safe_api_defaults()
+{
+    return array(
+        'quality_mode' => 'cheap',
+        'translation_temperature' => 0.1,
+        'quota_daily_chars' => 5000,
+        'quota_monthly_chars' => 50000,
+        'max_chars_per_request' => 2000,
+        'estimated_cost_limit' => 0.02,
+        'max_segments_per_request' => 5,
+        'queue_missing' => '0',
+        'scan_on_save' => '0',
+        'cron_enabled' => '0',
+        'translate_on_page_load' => '0',
+        'draft_mode' => '0',
+        'translate_attributes' => '1',
     );
 }
 
@@ -1805,6 +1911,230 @@ function aitmt_fallback_provider_catalog()
             'badges' => array('Mistral', 'DeepSeek', 'Qwen', 'Moonshot AI', 'Baidu ERNIE', 'Cohere', 'Together AI', 'OpenRouter'),
         ),
     );
+}
+
+function aitmt_fallback_provider_pricing_profiles()
+{
+    return array(
+        'openai' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('OpenAI API usage is billed by your OpenAI account. Start with a small budget and the cheapest recommended translation model.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Monthly budget: $5 while testing', 'ait-multilingual-translate'),
+                __('Soft alert: $3, hard limit: $5 where available', 'ait-multilingual-translate'),
+                __('Use gpt-4o-mini with temperature 0.1', 'ait-multilingual-translate'),
+                __('Keep Translation Memory, duplicate detection, and queue mode enabled', 'ait-multilingual-translate'),
+                __('Use small batches of 3-5 strings until quota is confirmed', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://platform.openai.com/docs/'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://openai.com/api/pricing/'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://platform.openai.com/settings/organization/limits'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://platform.openai.com/settings/organization/billing/overview'),
+            ),
+        ),
+        'gemini' => array(
+            'badge' => 'free',
+            'badge_text' => __('Free Tier Available', 'ait-multilingual-translate'),
+            'summary' => __('Gemini may offer a free tier, but rate limits can be low and paid billing may apply depending on your Google AI/GCP configuration.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Use the free tier where available', 'ait-multilingual-translate'),
+                __('Use a Flash model for testing', 'ait-multilingual-translate'),
+                __('Enable quota limits and billing alerts in Google tools', 'ait-multilingual-translate'),
+                __('Keep batches small and process the queue manually first', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://ai.google.dev/gemini-api/docs'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://ai.google.dev/gemini-api/docs/pricing'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://ai.google.dev/gemini-api/docs/rate-limits'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://cloud.google.com/billing/docs/how-to/budgets'),
+            ),
+        ),
+        'grok' => array(
+            'badge' => 'paid',
+            'badge_text' => __('Paid API', 'ait-multilingual-translate'),
+            'summary' => __('xAI API access usually requires an active paid account or credits. Use the lowest-cost model available to your account.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Confirm account credits before testing', 'ait-multilingual-translate'),
+                __('Use the lowest-cost mini/lightweight model where available', 'ait-multilingual-translate'),
+                __('Set usage alerts in xAI Console if available', 'ait-multilingual-translate'),
+                __('Run one small manual queue batch before Translate All', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://docs.x.ai/docs'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://x.ai/api'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://console.x.ai/'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://console.x.ai/'),
+            ),
+        ),
+        'google_translate' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('Google Cloud Translation API is billed by characters. Set Google Cloud quotas and billing alerts before bulk translation.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Enable Cloud Translation API only for the intended project', 'ait-multilingual-translate'),
+                __('Set daily quota and request limits', 'ait-multilingual-translate'),
+                __('Create billing alerts and budgets in Google Cloud Billing', 'ait-multilingual-translate'),
+                __('Keep plugin monthly and per-request character limits enabled', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://cloud.google.com/translate/docs'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://cloud.google.com/translate/pricing'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://cloud.google.com/translate/quotas'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://cloud.google.com/billing/docs/how-to/budgets'),
+            ),
+        ),
+        'deepl' => array(
+            'badge' => 'free',
+            'badge_text' => __('Free Tier Available', 'ait-multilingual-translate'),
+            'summary' => __('DeepL API can be used with a free endpoint when your key supports it. Monitor monthly character usage in your DeepL account.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Use DeepL Free endpoint when possible', 'ait-multilingual-translate'),
+                __('Monitor monthly character usage in DeepL account', 'ait-multilingual-translate'),
+                __('Use plugin character limits as an extra safety stop', 'ait-multilingual-translate'),
+                __('Run small manual batches before translating the full queue', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://developers.deepl.com/docs'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://www.deepl.com/pro-api'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://www.deepl.com/account/usage'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://www.deepl.com/account/usage'),
+            ),
+        ),
+    );
+}
+
+function aitmt_fallback_provider_pricing_profile($provider)
+{
+    $provider = sanitize_key((string) $provider);
+    $profiles = aitmt_fallback_provider_pricing_profiles();
+
+    return isset($profiles[$provider]) ? $profiles[$provider] : array(
+        'badge' => 'usage',
+        'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+        'summary' => __('Provider pricing depends on your provider account plan.', 'ait-multilingual-translate'),
+        'recommendations' => array(),
+        'links' => array(),
+    );
+}
+
+function aitmt_fallback_cost_safety_issues($options = array())
+{
+    $options = $options ? wp_parse_args($options, aitmt_fallback_default_options()) : aitmt_fallback_options();
+    $issues = array();
+
+    if (empty($options['quota_daily_chars'])) {
+        $issues[] = __('No plugin-side daily character limit is configured.', 'ait-multilingual-translate');
+    }
+
+    if (empty($options['quota_monthly_chars'])) {
+        $issues[] = __('No plugin-side monthly character limit is configured.', 'ait-multilingual-translate');
+    }
+
+    if (empty($options['max_chars_per_request'])) {
+        $issues[] = __('No plugin-side per-request character limit is configured.', 'ait-multilingual-translate');
+    }
+
+    if ((int) $options['max_segments_per_request'] > 5) {
+        $issues[] = __('Batch size is higher than the safest free-tier recommendation of 3-5 strings.', 'ait-multilingual-translate');
+    }
+
+    if ('1' === (string) $options['cron_enabled']) {
+        $issues[] = __('Background queue processing is enabled. Use it only after confirming provider quotas.', 'ait-multilingual-translate');
+    }
+
+    if ('1' === (string) $options['translate_on_page_load']) {
+        $issues[] = __('Page-load translation is enabled. This can create API usage while visitors browse.', 'ait-multilingual-translate');
+    }
+
+    if ('1' === (string) $options['scan_on_save']) {
+        $issues[] = __('Auto scan on save is enabled. Disable it during imports or large WooCommerce edits.', 'ait-multilingual-translate');
+    }
+
+    return $issues;
+}
+
+function aitmt_fallback_provider_monthly_cost_estimate($provider, $characters)
+{
+    $provider = sanitize_key((string) $provider);
+    $characters = max(0, absint($characters));
+
+    if ($characters < 1) {
+        return __('Unknown (depends on your provider plan)', 'ait-multilingual-translate');
+    }
+
+    if ('google_translate' === $provider) {
+        return '$' . number_format(($characters / 1000000) * 20, 2);
+    }
+
+    if (in_array($provider, array('openai', 'gemini', 'grok'), true)) {
+        $tokens = (int) ceil($characters / 4);
+        return '$' . number_format(aitmt_fallback_estimate_provider_cost($provider, aitmt_fallback_provider_model($provider), $tokens, $tokens), 4);
+    }
+
+    return __('Unknown (depends on your provider plan)', 'ait-multilingual-translate');
+}
+
+function aitmt_fallback_render_provider_safety_assistant($provider)
+{
+    $provider = sanitize_key((string) $provider);
+    $profile = aitmt_fallback_provider_pricing_profile($provider);
+    ?>
+    <details class="aitmt-provider-safety">
+        <?php /* translators: %s: Provider name. */ ?>
+        <summary><?php echo esc_html(sprintf(__('How to configure %s safely', 'ait-multilingual-translate'), aitmt_fallback_provider_label($provider))); ?></summary>
+        <p><?php echo esc_html((string) $profile['summary']); ?></p>
+        <?php if (!empty($profile['recommendations'])) : ?>
+            <ul>
+                <?php foreach ((array) $profile['recommendations'] as $recommendation) : ?>
+                    <li><?php echo esc_html($recommendation); ?></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+        <?php if (!empty($profile['links'])) : ?>
+            <p class="aitmt-provider-doc-links">
+                <?php foreach ((array) $profile['links'] as $link) : ?>
+                    <a class="button button-small" href="<?php echo esc_url($link['url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($link['label']); ?></a>
+                <?php endforeach; ?>
+            </p>
+        <?php endif; ?>
+    </details>
+    <?php
+}
+
+function aitmt_fallback_render_cost_estimator_panel($options = array())
+{
+    $options = $options ? wp_parse_args($options, aitmt_fallback_default_options()) : aitmt_fallback_options();
+    $provider = isset($options['provider']) ? sanitize_key((string) $options['provider']) : aitmt_fallback_active_provider();
+    $batch_size = max(1, absint($options['max_segments_per_request']));
+    $request_chars = absint($options['max_chars_per_request']);
+    $daily_chars = absint($options['quota_daily_chars']);
+    $monthly_chars = absint($options['quota_monthly_chars']);
+    $chars_for_request = $request_chars > 0 ? $request_chars : 2000;
+    $estimated_tokens = (int) ceil($chars_for_request / 4);
+    $estimated_requests = $monthly_chars > 0 ? (int) ceil($monthly_chars / max(1, $chars_for_request)) : 0;
+    /* translators: %s: Number of characters. */
+    $monthly_usage = $monthly_chars > 0 ? sprintf(_n('%s character', '%s characters', $monthly_chars, 'ait-multilingual-translate'), number_format_i18n($monthly_chars)) : __('Unlimited in plugin settings', 'ait-multilingual-translate');
+    /* translators: %s: Number of characters. */
+    $daily_usage = $daily_chars > 0 ? sprintf(_n('%s character', '%s characters', $daily_chars, 'ait-multilingual-translate'), number_format_i18n($daily_chars)) : __('Unlimited in plugin settings', 'ait-multilingual-translate');
+    $monthly_cost = $monthly_chars > 0 ? aitmt_fallback_provider_monthly_cost_estimate($provider, $monthly_chars) : __('Unknown (depends on your provider plan)', 'ait-multilingual-translate');
+    ?>
+    <div class="aitmt-cost-estimator">
+        <h4><?php esc_html_e('Safe cost estimator', 'ait-multilingual-translate'); ?></h4>
+        <p><?php esc_html_e('These are plugin-side safety estimates only. Provider billing dashboards and quotas remain authoritative.', 'ait-multilingual-translate'); ?></p>
+        <div class="aitmt-cost-estimator-grid">
+            <span><strong><?php esc_html_e('Provider', 'ait-multilingual-translate'); ?></strong><?php echo esc_html(aitmt_fallback_provider_label($provider)); ?></span>
+            <span><strong><?php esc_html_e('Characters per request', 'ait-multilingual-translate'); ?></strong><?php echo esc_html(number_format_i18n($chars_for_request)); ?></span>
+            <span><strong><?php esc_html_e('Estimated tokens', 'ait-multilingual-translate'); ?></strong><?php echo esc_html(number_format_i18n($estimated_tokens)); ?></span>
+            <span><strong><?php esc_html_e('Estimated monthly requests', 'ait-multilingual-translate'); ?></strong><?php echo esc_html($estimated_requests > 0 ? number_format_i18n($estimated_requests) : __('Unknown', 'ait-multilingual-translate')); ?></span>
+            <span><strong><?php esc_html_e('Estimated daily usage', 'ait-multilingual-translate'); ?></strong><?php echo esc_html($daily_usage); ?></span>
+            <span><strong><?php esc_html_e('Estimated monthly usage', 'ait-multilingual-translate'); ?></strong><?php echo esc_html($monthly_usage); ?></span>
+            <span><strong><?php esc_html_e('Estimated monthly cost', 'ait-multilingual-translate'); ?></strong><?php echo esc_html($monthly_cost); ?></span>
+            <span><strong><?php esc_html_e('Batch size', 'ait-multilingual-translate'); ?></strong><?php echo esc_html(number_format_i18n($batch_size)); ?></span>
+        </div>
+    </div>
+    <?php
 }
 
 function aitmt_fallback_provider_supports_tone($provider = '')
@@ -2017,11 +2347,14 @@ function aitmt_fallback_translation_instruction()
         : $modes['neutral']['instruction'];
 }
 
-function aitmt_fallback_translate_with_provider($segments, $source_language, $target_language)
+function aitmt_fallback_translate_with_provider($segments, $source_language, $target_language, $context = array())
 {
     $provider = aitmt_fallback_active_provider();
     $deduped = aitmt_fallback_dedupe_segments((array) $segments);
     $segments_for_provider = $deduped['segments'];
+    $source_type = isset($context['source_type']) ? aitmt_fallback_normalize_source_type((string) $context['source_type']) : 'provider';
+    $source_type = '' === $source_type ? 'provider' : $source_type;
+    $batch_id = isset($context['batch_id']) ? sanitize_key((string) $context['batch_id']) : '';
     $cooldown = aitmt_fallback_provider_cooldown_remaining($provider);
     $quota_check = aitmt_fallback_provider_quota_check($provider, $segments_for_provider);
 
@@ -2030,17 +2363,21 @@ function aitmt_fallback_translate_with_provider($segments, $source_language, $ta
     }
 
     if ($cooldown > 0) {
-        return new WP_Error(
+        $error = new WP_Error(
             'aitmt_provider_cooldown',
             sprintf('Provider cooldown is active for %d more second(s) after a quota or rate-limit error.', $cooldown),
             array('status' => 429)
         );
+        aitmt_fallback_provider_request_log($provider, $source_language, $target_language, $segments_for_provider, 'blocked', $error->get_error_message(), $batch_id, $source_type);
+
+        return $error;
     }
 
     if (is_wp_error($quota_check)) {
+        aitmt_fallback_provider_request_log($provider, $source_language, $target_language, $segments_for_provider, 'blocked', $quota_check->get_error_message(), $batch_id, $source_type);
+
         return $quota_check;
     }
-
     if ('gemini' === $provider) {
         $result = aitmt_fallback_gemini_translate_batch($segments_for_provider, $source_language, $target_language);
     } elseif ('grok' === $provider) {
@@ -2055,6 +2392,7 @@ function aitmt_fallback_translate_with_provider($segments, $source_language, $ta
 
     if (!is_wp_error($result)) {
         $result = aitmt_fallback_restore_deduped_translations((array) $result, $deduped['map']);
+        aitmt_fallback_provider_request_log($provider, $source_language, $target_language, $segments_for_provider, 'success', '', $batch_id, $source_type);
         aitmt_fallback_provider_quota_record($provider, $segments_for_provider);
         aitmt_fallback_provider_stats_record(
             $provider,
@@ -2067,6 +2405,7 @@ function aitmt_fallback_translate_with_provider($segments, $source_language, $ta
             )
         );
     } else {
+        aitmt_fallback_provider_request_log($provider, $source_language, $target_language, $segments_for_provider, 'error', $result->get_error_message(), $batch_id, $source_type);
         aitmt_fallback_provider_stats_record(
             $provider,
             array(
@@ -2327,6 +2666,67 @@ function aitmt_fallback_provider_quota_record($provider, $segments)
     update_option('aitmt_provider_usage', $usage, false);
 }
 
+
+function aitmt_fallback_provider_request_log($provider, $source_language, $target_language, $segments, $status, $error = '', $batch_id = '', $source_type = 'provider')
+{
+    $entry = array(
+        'created_at' => current_time('mysql'),
+        'provider' => sanitize_key((string) $provider),
+        'source_type' => sanitize_key((string) $source_type),
+        'source_language' => aitmt_fallback_normalize_language($source_language),
+        'target_language' => aitmt_fallback_normalize_language($target_language),
+        'characters' => aitmt_fallback_provider_char_count((array) $segments),
+        'batch_id' => sanitize_key((string) $batch_id),
+        'status' => sanitize_key((string) $status),
+        'error' => '' === $error ? '' : substr(wp_strip_all_tags((string) $error), 0, 300),
+    );
+
+    $entries = get_option('aitmt_provider_request_log', array());
+    $entries = is_array($entries) ? $entries : array();
+    array_unshift($entries, $entry);
+    $entries = array_slice($entries, 0, 500);
+    update_option('aitmt_provider_request_log', $entries, false);
+}
+
+function aitmt_fallback_provider_request_log_entries()
+{
+    $entries = get_option('aitmt_provider_request_log', array());
+
+    return is_array($entries) ? $entries : array();
+}
+
+function aitmt_fallback_provider_request_log_summary()
+{
+    $summary = array(
+        'today' => 0,
+        'month' => 0,
+        'success' => 0,
+        'blocked' => 0,
+        'error' => 0,
+    );
+    $today = gmdate('Y-m-d');
+    $month = gmdate('Y-m');
+
+    foreach (aitmt_fallback_provider_request_log_entries() as $entry) {
+        $created_at = isset($entry['created_at']) ? (string) $entry['created_at'] : '';
+        $characters = isset($entry['characters']) ? absint($entry['characters']) : 0;
+        $status = isset($entry['status']) ? sanitize_key((string) $entry['status']) : '';
+
+        if (0 === strpos($created_at, $today)) {
+            $summary['today'] += $characters;
+        }
+
+        if (0 === strpos($created_at, $month)) {
+            $summary['month'] += $characters;
+        }
+
+        if (isset($summary[$status])) {
+            $summary[$status]++;
+        }
+    }
+
+    return $summary;
+}
 function aitmt_fallback_provider_cooldown_key($provider)
 {
     return 'aitmt_provider_cooldown_' . sanitize_key($provider);
@@ -2399,65 +2799,65 @@ function aitmt_fallback_plugin_dictionary($language)
     $ru = array(
         'AI Translate' => 'AI Translate',
         'AIT Multilingual Translate' => 'AIT Multilingual Translate',
-        'Dashboard' => 'Р СџР В°Р Р…Р ВµР В»РЎРЉ',
-        'Translations' => 'Р СџР ВµРЎР‚Р ВµР Р†Р С•Р Т‘РЎвЂ№',
-        'Scanner' => 'Р РЋР С”Р В°Р Р…Р ВµРЎР‚',
-        'Debugger' => 'Р С›РЎвЂљР В»Р В°Р Т‘РЎвЂЎР С‘Р С”',
-        'Settings' => 'Р СњР В°РЎРѓРЎвЂљРЎР‚Р С•Р в„–Р С”Р С‘',
-        'Languages' => 'Р Р‡Р В·РЎвЂ№Р С”Р С‘',
-        'AI Provider' => 'AI-Р С—РЎР‚Р С•Р Р†Р В°Р в„–Р Т‘Р ВµРЎР‚',
-        'Switcher' => 'Р РЋР ВµР В»Р ВµР С”РЎвЂљР С•РЎР‚',
-        'Language Switcher' => 'Р РЋР ВµР В»Р ВµР С”РЎвЂљР С•РЎР‚ РЎРЏР В·РЎвЂ№Р С”Р В°',
-        'Source language' => 'Р С›РЎРѓР Р…Р С•Р Р†Р Р…Р С•Р в„– РЎРЏР В·РЎвЂ№Р С”',
-        'Target languages' => 'Р Р‡Р В·РЎвЂ№Р С”Р С‘ Р С—Р ВµРЎР‚Р ВµР Р†Р С•Р Т‘Р В°',
-        'Provider' => 'Р СџРЎР‚Р С•Р Р†Р В°Р в„–Р Т‘Р ВµРЎР‚',
-        'OpenAI API key' => 'OpenAI API Р С”Р В»РЎР‹РЎвЂЎ',
-        'OpenAI model' => 'Р СљР С•Р Т‘Р ВµР В»РЎРЉ OpenAI',
-        'Gemini API key' => 'Gemini API Р С”Р В»РЎР‹РЎвЂЎ',
-        'Gemini model' => 'Р СљР С•Р Т‘Р ВµР В»РЎРЉ Gemini',
-        'Grok API key' => 'Grok API Р С”Р В»РЎР‹РЎвЂЎ',
-        'Grok model' => 'Р СљР С•Р Т‘Р ВµР В»РЎРЉ Grok',
-        'Google Translate API key' => 'Google Translate API Р С”Р В»РЎР‹РЎвЂЎ',
-        'DeepL API key' => 'DeepL API Р С”Р В»РЎР‹РЎвЂЎ',
-        'DeepL plan' => 'Р СћР В°РЎР‚Р С‘РЎвЂћ DeepL',
-        'Quota control' => 'Р С™Р С•Р Р…РЎвЂљРЎР‚Р С•Р В»РЎРЉ Р С”Р Р†Р С•РЎвЂљРЎвЂ№',
-        'Daily character limit' => 'Р вЂќР Р…Р ВµР Р†Р Р…Р С•Р в„– Р В»Р С‘Р СР С‘РЎвЂљ РЎРѓР С‘Р СР Р†Р С•Р В»Р С•Р Р†',
-        'Monthly character limit' => 'Р СљР ВµРЎРѓРЎРЏРЎвЂЎР Р…РЎвЂ№Р в„– Р В»Р С‘Р СР С‘РЎвЂљ РЎРѓР С‘Р СР Р†Р С•Р В»Р С•Р Р†',
-        'Translation behavior' => 'Р СџР С•Р Р†Р ВµР Т‘Р ВµР Р…Р С‘Р Вµ Р С—Р ВµРЎР‚Р ВµР Р†Р С•Р Т‘Р В°',
-        'Batch size' => 'Р В Р В°Р В·Р СР ВµРЎР‚ Р С—Р В°Р С”Р ВµРЎвЂљР В°',
-        'URLs and SEO' => 'URL Р С‘ SEO',
-        'URL mode' => 'Р В Р ВµР В¶Р С‘Р С URL',
-        'Style' => 'Р РЋРЎвЂљР С‘Р В»РЎРЉ',
-        'Display parts' => 'Р В§РЎвЂљР С• Р С—Р С•Р С”Р В°Р В·РЎвЂ№Р Р†Р В°РЎвЂљРЎРЉ',
-        'Automatic placement' => 'Р С’Р Р†РЎвЂљР С•Р СР В°РЎвЂљР С‘РЎвЂЎР ВµРЎРѓР С”Р С•Р Вµ РЎР‚Р В°Р В·Р СР ВµРЎвЂ°Р ВµР Р…Р С‘Р Вµ',
-        'Frontend editor' => 'Р В Р ВµР Т‘Р В°Р С”РЎвЂљР С•РЎР‚ Р Р…Р В° РЎвЂћРЎР‚Р С•Р Р…РЎвЂљР ВµР Р…Р Т‘Р Вµ',
-        'Selector custom CSS' => 'CSS РЎРѓР ВµР В»Р ВµР С”РЎвЂљР С•РЎР‚Р В°',
-        'Save settings' => 'Р РЋР С•РЎвЂ¦РЎР‚Р В°Р Р…Р С‘РЎвЂљРЎРЉ Р Р…Р В°РЎРѓРЎвЂљРЎР‚Р С•Р в„–Р С”Р С‘',
-        'String Scanner' => 'Р РЋР С”Р В°Р Р…Р ВµРЎР‚ РЎРѓРЎвЂљРЎР‚Р С•Р С”',
-        'Translation Queue' => 'Р С›РЎвЂЎР ВµРЎР‚Р ВµР Т‘РЎРЉ Р С—Р ВµРЎР‚Р ВµР Р†Р С•Р Т‘Р В°',
-        'Translations Matrix' => 'Р СљР В°РЎвЂљРЎР‚Р С‘РЎвЂ Р В° Р С—Р ВµРЎР‚Р ВµР Р†Р С•Р Т‘Р С•Р Р†',
-        'Scan new strings' => 'Р РЋР С”Р В°Р Р…Р С‘РЎР‚Р С•Р Р†Р В°РЎвЂљРЎРЉ Р Р…Р С•Р Р†РЎвЂ№Р Вµ РЎРѓРЎвЂљРЎР‚Р С•Р С”Р С‘',
-        'Process queue' => 'Р С›Р В±РЎР‚Р В°Р В±Р С•РЎвЂљР В°РЎвЂљРЎРЉ Р С•РЎвЂЎР ВµРЎР‚Р ВµР Т‘РЎРЉ',
-        'Per page' => 'Р СњР В° РЎРѓРЎвЂљРЎР‚Р В°Р Р…Р С‘РЎвЂ Р Вµ',
-        'Previous' => 'Р СњР В°Р В·Р В°Р Т‘',
-        'Next' => 'Р вЂ™Р С—Р ВµРЎР‚РЎвЂР Т‘',
-        'Save visible translations' => 'Р РЋР С•РЎвЂ¦РЎР‚Р В°Р Р…Р С‘РЎвЂљРЎРЉ Р Р†Р С‘Р Т‘Р С‘Р СРЎвЂ№Р Вµ Р С—Р ВµРЎР‚Р ВµР Р†Р С•Р Т‘РЎвЂ№',
-        'Export / Import' => 'Р В­Р С”РЎРѓР С—Р С•РЎР‚РЎвЂљ / Р С‘Р СР С—Р С•РЎР‚РЎвЂљ',
-        'Export language' => 'Р Р‡Р В·РЎвЂ№Р С” РЎРЊР С”РЎРѓР С—Р С•РЎР‚РЎвЂљР В°',
-        'Import language' => 'Р Р‡Р В·РЎвЂ№Р С” Р С‘Р СР С—Р С•РЎР‚РЎвЂљР В°',
-        'Export translations' => 'Р В­Р С”РЎРѓР С—Р С•РЎР‚РЎвЂљР С‘РЎР‚Р С•Р Р†Р В°РЎвЂљРЎРЉ Р С—Р ВµРЎР‚Р ВµР Р†Р С•Р Т‘РЎвЂ№',
-        'Import translations' => 'Р ВР СР С—Р С•РЎР‚РЎвЂљР С‘РЎР‚Р С•Р Р†Р В°РЎвЂљРЎРЉ Р С—Р ВµРЎР‚Р ВµР Р†Р С•Р Т‘РЎвЂ№',
-        'Select language' => 'Р вЂ™РЎвЂ№Р В±Р ВµРЎР‚Р С‘РЎвЂљР Вµ РЎРЏР В·РЎвЂ№Р С”',
-        'Dropdown' => 'Р вЂ™РЎвЂ№Р С—Р В°Р Т‘Р В°РЎР‹РЎвЂ°Р С‘Р в„– РЎРѓР С—Р С‘РЎРѓР С•Р С”',
-        'List' => 'Р РЋР С—Р С‘РЎРѓР С•Р С”',
-        'Flags' => 'Р В¤Р В»Р В°Р С–Р С‘',
-        'Language names' => 'Р СњР В°Р В·Р Р†Р В°Р Р…Р С‘РЎРЏ РЎРЏР В·РЎвЂ№Р С”Р С•Р Р†',
-        'Language codes' => 'Р С™Р С•Р Т‘РЎвЂ№ РЎРЏР В·РЎвЂ№Р С”Р С•Р Р†',
-        'Status:' => 'Р РЋРЎвЂљР В°РЎвЂљРЎС“РЎРѓ:',
+        'Dashboard' => 'Р В РЎСџР В Р’В°Р В Р вЂ¦Р В Р’ВµР В Р’В»Р РЋР Р‰',
+        'Translations' => 'Р В РЎСџР В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
+        'Scanner' => 'Р В Р Р‹Р В РЎвЂќР В Р’В°Р В Р вЂ¦Р В Р’ВµР РЋР вЂљ',
+        'Debugger' => 'Р В РЎвЂєР РЋРІР‚С™Р В Р’В»Р В Р’В°Р В РўвЂР РЋРІР‚РЋР В РЎвЂР В РЎвЂќ',
+        'Settings' => 'Р В РЎСљР В Р’В°Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РІвЂћвЂ“Р В РЎвЂќР В РЎвЂ',
+        'Languages' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂ',
+        'AI Provider' => 'AI-Р В РЎвЂ”Р РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р В РІвЂћвЂ“Р В РўвЂР В Р’ВµР РЋР вЂљ',
+        'Switcher' => 'Р В Р Р‹Р В Р’ВµР В Р’В»Р В Р’ВµР В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљ',
+        'Language Switcher' => 'Р В Р Р‹Р В Р’ВµР В Р’В»Р В Р’ВµР В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В Р’В°',
+        'Source language' => 'Р В РЎвЂєР РЋР С“Р В Р вЂ¦Р В РЎвЂўР В Р вЂ Р В Р вЂ¦Р В РЎвЂўР В РІвЂћвЂ“ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ',
+        'Target languages' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В Р’В°',
+        'Provider' => 'Р В РЎСџР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р В РІвЂћвЂ“Р В РўвЂР В Р’ВµР РЋР вЂљ',
+        'OpenAI API key' => 'OpenAI API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
+        'OpenAI model' => 'Р В РЎС™Р В РЎвЂўР В РўвЂР В Р’ВµР В Р’В»Р РЋР Р‰ OpenAI',
+        'Gemini API key' => 'Gemini API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
+        'Gemini model' => 'Р В РЎС™Р В РЎвЂўР В РўвЂР В Р’ВµР В Р’В»Р РЋР Р‰ Gemini',
+        'Grok API key' => 'Grok API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
+        'Grok model' => 'Р В РЎС™Р В РЎвЂўР В РўвЂР В Р’ВµР В Р’В»Р РЋР Р‰ Grok',
+        'Google Translate API key' => 'Google Translate API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
+        'DeepL API key' => 'DeepL API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
+        'DeepL plan' => 'Р В РЎС›Р В Р’В°Р РЋР вЂљР В РЎвЂР РЋРІР‚С› DeepL',
+        'Quota control' => 'Р В РЎв„ўР В РЎвЂўР В Р вЂ¦Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В Р’В»Р РЋР Р‰ Р В РЎвЂќР В Р вЂ Р В РЎвЂўР РЋРІР‚С™Р РЋРІР‚в„–',
+        'Daily character limit' => 'Р В РІР‚СњР В Р вЂ¦Р В Р’ВµР В Р вЂ Р В Р вЂ¦Р В РЎвЂўР В РІвЂћвЂ“ Р В Р’В»Р В РЎвЂР В РЎВР В РЎвЂР РЋРІР‚С™ Р РЋР С“Р В РЎвЂР В РЎВР В Р вЂ Р В РЎвЂўР В Р’В»Р В РЎвЂўР В Р вЂ ',
+        'Monthly character limit' => 'Р В РЎС™Р В Р’ВµР РЋР С“Р РЋР РЏР РЋРІР‚РЋР В Р вЂ¦Р РЋРІР‚в„–Р В РІвЂћвЂ“ Р В Р’В»Р В РЎвЂР В РЎВР В РЎвЂР РЋРІР‚С™ Р РЋР С“Р В РЎвЂР В РЎВР В Р вЂ Р В РЎвЂўР В Р’В»Р В РЎвЂўР В Р вЂ ',
+        'Translation behavior' => 'Р В РЎСџР В РЎвЂўР В Р вЂ Р В Р’ВµР В РўвЂР В Р’ВµР В Р вЂ¦Р В РЎвЂР В Р’Вµ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В Р’В°',
+        'Batch size' => 'Р В Р’В Р В Р’В°Р В Р’В·Р В РЎВР В Р’ВµР РЋР вЂљ Р В РЎвЂ”Р В Р’В°Р В РЎвЂќР В Р’ВµР РЋРІР‚С™Р В Р’В°',
+        'URLs and SEO' => 'URL Р В РЎвЂ SEO',
+        'URL mode' => 'Р В Р’В Р В Р’ВµР В Р’В¶Р В РЎвЂР В РЎВ URL',
+        'Style' => 'Р В Р Р‹Р РЋРІР‚С™Р В РЎвЂР В Р’В»Р РЋР Р‰',
+        'Display parts' => 'Р В Р’В§Р РЋРІР‚С™Р В РЎвЂў Р В РЎвЂ”Р В РЎвЂўР В РЎвЂќР В Р’В°Р В Р’В·Р РЋРІР‚в„–Р В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰',
+        'Automatic placement' => 'Р В РЎвЂ™Р В Р вЂ Р РЋРІР‚С™Р В РЎвЂўР В РЎВР В Р’В°Р РЋРІР‚С™Р В РЎвЂР РЋРІР‚РЋР В Р’ВµР РЋР С“Р В РЎвЂќР В РЎвЂўР В Р’Вµ Р РЋР вЂљР В Р’В°Р В Р’В·Р В РЎВР В Р’ВµР РЋРІР‚В°Р В Р’ВµР В Р вЂ¦Р В РЎвЂР В Р’Вµ',
+        'Frontend editor' => 'Р В Р’В Р В Р’ВµР В РўвЂР В Р’В°Р В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљ Р В Р вЂ¦Р В Р’В° Р РЋРІР‚С›Р РЋР вЂљР В РЎвЂўР В Р вЂ¦Р РЋРІР‚С™Р В Р’ВµР В Р вЂ¦Р В РўвЂР В Р’Вµ',
+        'Selector custom CSS' => 'CSS Р РЋР С“Р В Р’ВµР В Р’В»Р В Р’ВµР В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљР В Р’В°',
+        'Save settings' => 'Р В Р Р‹Р В РЎвЂўР РЋРІР‚В¦Р РЋР вЂљР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋРІР‚С™Р РЋР Р‰ Р В Р вЂ¦Р В Р’В°Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РІвЂћвЂ“Р В РЎвЂќР В РЎвЂ',
+        'String Scanner' => 'Р В Р Р‹Р В РЎвЂќР В Р’В°Р В Р вЂ¦Р В Р’ВµР РЋР вЂљ Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РЎвЂќ',
+        'Translation Queue' => 'Р В РЎвЂєР РЋРІР‚РЋР В Р’ВµР РЋР вЂљР В Р’ВµР В РўвЂР РЋР Р‰ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В Р’В°',
+        'Translations Matrix' => 'Р В РЎС™Р В Р’В°Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂР РЋРІР‚В Р В Р’В° Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В РЎвЂўР В Р вЂ ',
+        'Scan new strings' => 'Р В Р Р‹Р В РЎвЂќР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В Р вЂ¦Р В РЎвЂўР В Р вЂ Р РЋРІР‚в„–Р В Р’Вµ Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РЎвЂќР В РЎвЂ',
+        'Process queue' => 'Р В РЎвЂєР В Р’В±Р РЋР вЂљР В Р’В°Р В Р’В±Р В РЎвЂўР РЋРІР‚С™Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В РЎвЂўР РЋРІР‚РЋР В Р’ВµР РЋР вЂљР В Р’ВµР В РўвЂР РЋР Р‰',
+        'Per page' => 'Р В РЎСљР В Р’В° Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋРІР‚В Р В Р’Вµ',
+        'Previous' => 'Р В РЎСљР В Р’В°Р В Р’В·Р В Р’В°Р В РўвЂ',
+        'Next' => 'Р В РІР‚в„ўР В РЎвЂ”Р В Р’ВµР РЋР вЂљР РЋРІР‚ВР В РўвЂ',
+        'Save visible translations' => 'Р В Р Р‹Р В РЎвЂўР РЋРІР‚В¦Р РЋР вЂљР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋРІР‚С™Р РЋР Р‰ Р В Р вЂ Р В РЎвЂР В РўвЂР В РЎвЂР В РЎВР РЋРІР‚в„–Р В Р’Вµ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
+        'Export / Import' => 'Р В Р’В­Р В РЎвЂќР РЋР С“Р В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™ / Р В РЎвЂР В РЎВР В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™',
+        'Export language' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ Р РЋР РЉР В РЎвЂќР РЋР С“Р В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В Р’В°',
+        'Import language' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ Р В РЎвЂР В РЎВР В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В Р’В°',
+        'Export translations' => 'Р В Р’В­Р В РЎвЂќР РЋР С“Р В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В РЎвЂР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
+        'Import translations' => 'Р В Р’ВР В РЎВР В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В РЎвЂР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
+        'Select language' => 'Р В РІР‚в„ўР РЋРІР‚в„–Р В Р’В±Р В Р’ВµР РЋР вЂљР В РЎвЂР РЋРІР‚С™Р В Р’Вµ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ',
+        'Dropdown' => 'Р В РІР‚в„ўР РЋРІР‚в„–Р В РЎвЂ”Р В Р’В°Р В РўвЂР В Р’В°Р РЋР вЂ№Р РЋРІР‚В°Р В РЎвЂР В РІвЂћвЂ“ Р РЋР С“Р В РЎвЂ”Р В РЎвЂР РЋР С“Р В РЎвЂўР В РЎвЂќ',
+        'List' => 'Р В Р Р‹Р В РЎвЂ”Р В РЎвЂР РЋР С“Р В РЎвЂўР В РЎвЂќ',
+        'Flags' => 'Р В Р’В¤Р В Р’В»Р В Р’В°Р В РЎвЂ“Р В РЎвЂ',
+        'Language names' => 'Р В РЎСљР В Р’В°Р В Р’В·Р В Р вЂ Р В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋР РЏ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂўР В Р вЂ ',
+        'Language codes' => 'Р В РЎв„ўР В РЎвЂўР В РўвЂР РЋРІР‚в„– Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂўР В Р вЂ ',
+        'Status:' => 'Р В Р Р‹Р РЋРІР‚С™Р В Р’В°Р РЋРІР‚С™Р РЋРЎвЂњР РЋР С“:',
     );
     $de = array(
         'Dashboard' => 'Dashboard',
-        'Translations' => 'Р“Сљbersetzungen',
+        'Translations' => 'Р вЂњРЎС™bersetzungen',
         'Scanner' => 'Scanner',
         'Debugger' => 'Debugger',
         'Settings' => 'Einstellungen',
@@ -2468,29 +2868,29 @@ function aitmt_fallback_plugin_dictionary($language)
         'Source language' => 'Ausgangssprache',
         'Target languages' => 'Zielsprachen',
         'Provider' => 'Anbieter',
-        'Translation behavior' => 'Р“Сљbersetzungsverhalten',
-        'Batch size' => 'Batch-GrР“В¶Р“Сџe',
+        'Translation behavior' => 'Р вЂњРЎС™bersetzungsverhalten',
+        'Batch size' => 'Batch-GrР вЂњР’В¶Р вЂњРЎСџe',
         'URLs and SEO' => 'URLs und SEO',
         'URL mode' => 'URL-Modus',
         'Style' => 'Stil',
         'Display parts' => 'Anzeigeelemente',
         'Automatic placement' => 'Automatische Platzierung',
         'Frontend editor' => 'Frontend-Editor',
-        'Selector custom CSS' => 'Eigenes CSS fР“Сr den Umschalter',
+        'Selector custom CSS' => 'Eigenes CSS fР вЂњРЎВr den Umschalter',
         'Save settings' => 'Einstellungen speichern',
         'String Scanner' => 'String-Scanner',
-        'Translation Queue' => 'Р“Сљbersetzungswarteschlange',
-        'Translations Matrix' => 'Р“Сљbersetzungsmatrix',
+        'Translation Queue' => 'Р вЂњРЎС™bersetzungswarteschlange',
+        'Translations Matrix' => 'Р вЂњРЎС™bersetzungsmatrix',
         'Scan new strings' => 'Neue Strings scannen',
         'Process queue' => 'Warteschlange verarbeiten',
         'Per page' => 'Pro Seite',
-        'Previous' => 'ZurР“Сck',
+        'Previous' => 'ZurР вЂњРЎВck',
         'Next' => 'Weiter',
-        'Save visible translations' => 'Sichtbare Р“Сљbersetzungen speichern',
+        'Save visible translations' => 'Sichtbare Р вЂњРЎС™bersetzungen speichern',
         'Export / Import' => 'Export / Import',
-        'Export translations' => 'Р“Сљbersetzungen exportieren',
-        'Import translations' => 'Р“Сљbersetzungen importieren',
-        'Select language' => 'Sprache auswР“В¤hlen',
+        'Export translations' => 'Р вЂњРЎС™bersetzungen exportieren',
+        'Import translations' => 'Р вЂњРЎС™bersetzungen importieren',
+        'Select language' => 'Sprache auswР вЂњР’В¤hlen',
         'Dropdown' => 'Dropdown',
         'List' => 'Liste',
         'Flags' => 'Flaggen',
@@ -2499,47 +2899,47 @@ function aitmt_fallback_plugin_dictionary($language)
         'Status:' => 'Status:',
     );
     $ka = array(
-        'Dashboard' => 'Р±С“вЂєР±С“С’Р±С“В Р±С“вЂ”Р±С“вЂўР±С“ВР±С“РЋ Р±С“С›Р±С“С’Р±С“СљР±С“вЂќР±С“С™Р±С“В',
-        'Translations' => 'Р±С“вЂ”Р±С“С’Р±С“В Р±С“вЂ™Р±С“вЂєР±С“С’Р±С“СљР±С“вЂќР±С“вЂР±С“В',
-        'Scanner' => 'Р±С“РЋР±С“в„ўР±С“С’Р±С“СљР±С“вЂќР±С“В Р±С“В',
-        'Debugger' => 'Р±С“вЂ™Р±С“С’Р±С“вЂєР±С“С’Р±С“В Р±С“вЂ”Р±С“вЂўР±С“С’',
-        'Settings' => 'Р±С“С›Р±С“С’Р±С“В Р±С“С’Р±С“вЂєР±С“вЂќР±С“СћР±С“В Р±С“вЂќР±С“вЂР±С“В',
-        'Languages' => 'Р±С“вЂќР±С“СљР±С“вЂќР±С“вЂР±С“В',
-        'AI Provider' => 'AI Р±С“С›Р±С“В Р±С“СњР±С“вЂўР±С“С’Р±С“ВР±С“вЂњР±С“вЂќР±С“В Р±С“В',
-        'Switcher' => 'Р±С“вЂќР±С“СљР±С“ВР±С“РЋ Р±С“вЂ™Р±С“С’Р±С“вЂњР±С“С’Р±С“вЂєР±С“В Р±С“вЂ”Р±С“вЂўР±С“вЂќР±С“С™Р±С“В',
-        'Language Switcher' => 'Р±С“вЂќР±С“СљР±С“ВР±С“РЋ Р±С“вЂ™Р±С“С’Р±С“вЂњР±С“С’Р±С“вЂєР±С“В Р±С“вЂ”Р±С“вЂўР±С“вЂќР±С“С™Р±С“В',
-        'Source language' => 'Р±С“РЋР±С“С’Р±С“В¬Р±С“В§Р±С“ВР±С“РЋР±С“В Р±С“вЂќР±С“СљР±С“С’',
-        'Target languages' => 'Р±С“РЋР±С“С’Р±С“вЂєР±С“ВР±С“вЂ“Р±С“СљР±С“вЂќ Р±С“вЂќР±С“СљР±С“вЂќР±С“вЂР±С“В',
-        'Provider' => 'Р±С“С›Р±С“В Р±С“СњР±С“вЂўР±С“С’Р±С“ВР±С“вЂњР±С“вЂќР±С“В Р±С“В',
-        'Translation behavior' => 'Р±С“вЂ”Р±С“С’Р±С“В Р±С“вЂ™Р±С“вЂєР±С“СљР±С“ВР±С“РЋ Р±С“ТђР±С“Р„Р±С“вЂќР±С“вЂўР±С“С’',
-        'Batch size' => 'Р±С“С›Р±С“С’Р±С“в„ўР±С“вЂќР±С“СћР±С“ВР±С“РЋ Р±С“вЂ“Р±С“СњР±С“вЂєР±С“С’',
-        'URLs and SEO' => 'URL Р±С“вЂњР±С“С’ SEO',
-        'URL mode' => 'URL Р±С“В Р±С“вЂќР±С“СџР±С“ВР±С“вЂєР±С“В',
-        'Style' => 'Р±С“РЋР±С“СћР±С“ВР±С“С™Р±С“В',
-        'Display parts' => 'Р±С“В©Р±С“вЂўР±С“вЂќР±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“СљР±С“С’Р±С“В¬Р±С“ВР±С“С™Р±С“вЂќР±С“вЂР±С“В',
-        'Automatic placement' => 'Р±С“С’Р±С“вЂўР±С“СћР±С“СњР±С“вЂєР±С“С’Р±С“СћР±С“Р€Р±С“В Р±С“В Р±С“вЂ™Р±С“С’Р±С“СљР±С“вЂ”Р±С“С’Р±С“вЂўР±С“РЋР±С“вЂќР±С“вЂР±С“С’',
-        'Frontend editor' => 'Р±С“В¤Р±С“В Р±С“СњР±С“СљР±С“СћР±С“вЂќР±С“СљР±С“вЂњР±С“ВР±С“РЋ Р±С“В Р±С“вЂќР±С“вЂњР±С“С’Р±С“ТђР±С“СћР±С“СњР±С“В Р±С“В',
-        'Selector custom CSS' => 'Р±С“РЋР±С“вЂќР±С“С™Р±С“вЂќР±С“ТђР±С“СћР±С“СњР±С“В Р±С“ВР±С“РЋ CSS',
-        'Save settings' => 'Р±С“С›Р±С“С’Р±С“В Р±С“С’Р±С“вЂєР±С“вЂќР±С“СћР±С“В Р±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“РЃР±С“вЂќР±С“СљР±С“С’Р±С“В®Р±С“вЂўР±С“С’',
-        'String Scanner' => 'Р±С“РЋР±С“СћР±С“В Р±С“ВР±С“ТђР±С“СњР±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“РЋР±С“в„ўР±С“С’Р±С“СљР±С“вЂќР±С“В Р±С“В',
-        'Translation Queue' => 'Р±С“вЂ”Р±С“С’Р±С“В Р±С“вЂ™Р±С“вЂєР±С“СљР±С“ВР±С“РЋ Р±С“В Р±С“ВР±С“вЂ™Р±С“В',
-        'Translations Matrix' => 'Р±С“вЂ”Р±С“С’Р±С“В Р±С“вЂ™Р±С“вЂєР±С“С’Р±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“вЂєР±С“С’Р±С“СћР±С“В Р±С“ВР±С“Р„Р±С“С’',
-        'Scan new strings' => 'Р±С“С’Р±С“В®Р±С“С’Р±С“С™Р±С“В Р±С“РЋР±С“СћР±С“В Р±С“ВР±С“ТђР±С“СњР±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“РЋР±С“в„ўР±С“С’Р±С“СљР±С“ВР±С“В Р±С“вЂќР±С“вЂР±С“С’',
-        'Process queue' => 'Р±С“В Р±С“ВР±С“вЂ™Р±С“ВР±С“РЋ Р±С“вЂњР±С“С’Р±С“вЂєР±С“Р€Р±С“РЃР±С“С’Р±С“вЂўР±С“вЂќР±С“вЂР±С“С’',
-        'Per page' => 'Р±С“вЂ™Р±С“вЂўР±С“вЂќР±С“В Р±С“вЂњР±С“вЂ“Р±С“вЂќ',
-        'Previous' => 'Р±С“В¬Р±С“ВР±С“СљР±С“С’',
-        'Next' => 'Р±С“РЃР±С“вЂќР±С“вЂєР±С“вЂњР±С“вЂќР±С“вЂ™Р±С“В',
-        'Save visible translations' => 'Р±С“В®Р±С“ВР±С“С™Р±С“Р€Р±С“С™Р±С“В Р±С“вЂ”Р±С“С’Р±С“В Р±С“вЂ™Р±С“вЂєР±С“С’Р±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“РЃР±С“вЂќР±С“СљР±С“С’Р±С“В®Р±С“вЂўР±С“С’',
-        'Export / Import' => 'Р±С“вЂќР±С“ТђР±С“РЋР±С“С›Р±С“СњР±С“В Р±С“СћР±С“В / Р±С“ВР±С“вЂєР±С“С›Р±С“СњР±С“В Р±С“СћР±С“В',
-        'Export translations' => 'Р±С“вЂ”Р±С“С’Р±С“В Р±С“вЂ™Р±С“вЂєР±С“С’Р±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“вЂќР±С“ТђР±С“РЋР±С“С›Р±С“СњР±С“В Р±С“СћР±С“В',
-        'Import translations' => 'Р±С“вЂ”Р±С“С’Р±С“В Р±С“вЂ™Р±С“вЂєР±С“С’Р±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“ВР±С“вЂєР±С“С›Р±С“СњР±С“В Р±С“СћР±С“В',
-        'Select language' => 'Р±С“вЂќР±С“СљР±С“ВР±С“РЋ Р±С“С’Р±С“В Р±С“В©Р±С“вЂќР±С“вЂўР±С“С’',
-        'Dropdown' => 'Р±С“В©Р±С“С’Р±С“вЂєР±С“СњР±С“РЋР±С“С’Р±С“РЃР±С“С™Р±С“вЂќР±С“С™Р±С“В',
-        'List' => 'Р±С“РЋР±С“ВР±С“С’',
-        'Flags' => 'Р±С“вЂњР±С“В Р±С“СњР±С“РЃР±С“вЂќР±С“вЂР±С“В',
-        'Language names' => 'Р±С“вЂќР±С“СљР±С“вЂќР±С“вЂР±С“ВР±С“РЋ Р±С“РЋР±С“С’Р±С“В®Р±С“вЂќР±С“С™Р±С“вЂќР±С“вЂР±С“В',
-        'Language codes' => 'Р±С“вЂќР±С“СљР±С“ВР±С“РЋ Р±С“в„ўР±С“СњР±С“вЂњР±С“вЂќР±С“вЂР±С“В',
-        'Status:' => 'Р±С“РЋР±С“СћР±С“С’Р±С“СћР±С“Р€Р±С“РЋР±С“В:',
+        'Dashboard' => 'Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
+        'Translations' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'Scanner' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
+        'Debugger' => 'Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
+        'Settings' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'Languages' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'AI Provider' => 'AI Р В±РЎвЂњРЎвЂєР В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
+        'Switcher' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
+        'Language Switcher' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
+        'Source language' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В¬Р В±РЎвЂњР’В§Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™',
+        'Target languages' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚вЂњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚Сњ Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'Provider' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
+        'Translation behavior' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРўС’Р В±РЎвЂњР вЂћР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
+        'Batch size' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС›Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚вЂњР В±РЎвЂњРЎСљР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™',
+        'URLs and SEO' => 'URL Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™ SEO',
+        'URL mode' => 'URL Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎСџР В±РЎвЂњР’ВР В±РЎвЂњРІР‚С”Р В±РЎвЂњР’В',
+        'Style' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњР’ВР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
+        'Display parts' => 'Р В±РЎвЂњР’В©Р В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В¬Р В±РЎвЂњР’ВР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'Automatic placement' => 'Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СћР В±РЎвЂњРЎС›Р В±РЎвЂњРЎСљР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС›Р В±РЎвЂњР в‚¬Р В±РЎвЂњР’В Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СћР В±РЎвЂњР Р‹Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњРЎвЂ™',
+        'Frontend editor' => 'Р В±РЎвЂњР’В¤Р В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњРЎС™Р В±РЎвЂњРЎС›Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СљР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРўС’Р В±РЎвЂњРЎС›Р В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњР’В',
+        'Selector custom CSS' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРўС’Р В±РЎвЂњРЎС›Р В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ CSS',
+        'Save settings' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
+        'String Scanner' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРўС’Р В±РЎвЂњРЎСљР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР Р‹Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
+        'Translation Queue' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚в„ўР В±РЎвЂњР’В',
+        'Translations Matrix' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњР вЂћР В±РЎвЂњРЎвЂ™',
+        'Scan new strings' => 'Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎв„ўР В±РЎвЂњР’В Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРўС’Р В±РЎвЂњРЎСљР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР Р‹Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњРЎвЂ™',
+        'Process queue' => 'Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚в„ўР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР в‚¬Р В±РЎвЂњР РѓР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњРЎвЂ™',
+        'Per page' => 'Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚вЂњР В±РЎвЂњРІР‚Сњ',
+        'Previous' => 'Р В±РЎвЂњР’В¬Р В±РЎвЂњР’ВР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™',
+        'Next' => 'Р В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚С”Р В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚в„ўР В±РЎвЂњР’В',
+        'Save visible translations' => 'Р В±РЎвЂњР’В®Р В±РЎвЂњР’ВР В±РЎвЂњРЎв„ўР В±РЎвЂњР в‚¬Р В±РЎвЂњРЎв„ўР В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
+        'Export / Import' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРўС’Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В / Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В',
+        'Export translations' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚СњР В±РЎвЂњРўС’Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В',
+        'Import translations' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В',
+        'Select language' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњР’В©Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
+        'Dropdown' => 'Р В±РЎвЂњР’В©Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎСљР В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР РѓР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
+        'List' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњР’ВР В±РЎвЂњРЎвЂ™',
+        'Flags' => 'Р В±РЎвЂњРІР‚СљР В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'Language names' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'Language codes' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎСљР В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
+        'Status:' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС›Р В±РЎвЂњР в‚¬Р В±РЎвЂњР Р‹Р В±РЎвЂњР’В:',
     );
 
     if ('ru' === $language) {
@@ -3971,11 +4371,68 @@ function aitmt_fallback_should_translate_request()
         return false;
     }
 
+    if (aitmt_fallback_is_unsafe_page_load_request()) {
+        return false;
+    }
+
     if ('1' !== $options['auto_translate'] && !aitmt_fallback_frontend_editor_enabled()) {
         return false;
     }
 
     return aitmt_fallback_current_language() !== aitmt_fallback_source_language();
+}
+
+function aitmt_fallback_is_unsafe_page_load_request()
+{
+    if (defined('DOING_CRON') && DOING_CRON) {
+        return true;
+    }
+
+    if (function_exists('is_customize_preview') && is_customize_preview()) {
+        return true;
+    }
+
+    if (function_exists('is_cart') && is_cart()) {
+        return true;
+    }
+
+    if (function_exists('is_checkout') && is_checkout()) {
+        return true;
+    }
+
+    $request_uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash((string) $_SERVER['REQUEST_URI'])) : '';
+    $query_string = isset($_SERVER['QUERY_STRING']) ? sanitize_text_field(wp_unslash((string) $_SERVER['QUERY_STRING'])) : '';
+    $uri = strtolower($request_uri . '&' . $query_string);
+
+    $blocked_needles = array(
+        'customize_',
+        'customize_changeset_uuid',
+        'customize_theme',
+        'elementor-preview',
+        'elementor_library',
+        'preview=true',
+        'preview_id=',
+        'preview_nonce=',
+        'add-to-cart=',
+        'remove_item=',
+        'removed_item=',
+        'wc-ajax=',
+        'orderby=',
+        'filter_',
+        'min_price=',
+        'max_price=',
+        'rating_filter=',
+        '/cart',
+        '/checkout',
+    );
+
+    foreach ($blocked_needles as $needle) {
+        if (false !== strpos($uri, $needle)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 function aitmt_fallback_translate_html($html)
@@ -4327,7 +4784,7 @@ function aitmt_fallback_collect_translation_nodes($node, &$text_nodes, &$attribu
         $original = isset($node->nodeValue) ? $node->nodeValue : '';
         $source = aitmt_fallback_normalize_text((string) $original);
 
-        if (aitmt_fallback_is_translatable_text($source)) {
+        if (aitmt_fallback_is_translatable_text($source, true, array('source_type' => 'page_load', 'field_key' => 'dom_text'))) {
             $text_nodes[] = array(
                 'node' => $node,
                 'original' => (string) $original,
@@ -4368,7 +4825,7 @@ function aitmt_fallback_collect_translation_attributes($node, &$attribute_nodes)
         }
 
         $source = aitmt_fallback_normalize_text($node->getAttribute($attribute));
-        if (!aitmt_fallback_is_translatable_text($source)) {
+        if (!aitmt_fallback_is_translatable_text($source, true, array('source_type' => 'page_load', 'field_key' => 'dom_attribute_' . $attribute))) {
             continue;
         }
 
@@ -4386,7 +4843,7 @@ function aitmt_fallback_translate_segments($segments, $source_language, $target_
     $clean_segments = array();
     foreach ($segments as $hash => $text) {
         $text = aitmt_fallback_normalize_text((string) $text);
-        if (aitmt_fallback_is_translatable_text($text)) {
+        if (aitmt_fallback_is_translatable_text($text, true, array('source_type' => 'page_load', 'field_key' => 'segment'))) {
             $clean_segments[$hash] = $text;
         }
     }
@@ -4409,15 +4866,15 @@ function aitmt_fallback_translate_segments($segments, $source_language, $target_
     $limit = isset($options['max_segments_per_request']) ? absint($options['max_segments_per_request']) : 40;
     $missing = array_slice($missing, 0, max(1, min(100, $limit)), true);
 
-    if ('1' === $options['queue_missing']) {
-        aitmt_fallback_enqueue_translation_batch($missing, $source_language, $target_language);
+    if ('1' === $options['queue_missing'] && !aitmt_fallback_is_unsafe_page_load_request()) {
+        aitmt_fallback_enqueue_translation_batch($missing, $source_language, $target_language, 'page_load');
     }
 
     if ('1' !== $options['translate_on_page_load']) {
         return $existing;
     }
 
-    $translated = aitmt_fallback_translate_with_provider($missing, $source_language, $target_language);
+    $translated = aitmt_fallback_translate_with_provider($missing, $source_language, $target_language, array('source_type' => 'page_load', 'batch_id' => aitmt_fallback_queue_batch_id('page')));
 
     if (!is_wp_error($translated) && is_array($translated)) {
         $status = '1' === $options['draft_mode'] ? 'draft' : 'published';
@@ -4969,7 +5426,9 @@ function aitmt_fallback_translation_table_sql()
 
 function aitmt_fallback_maybe_create_translation_table()
 {
-    if (get_option('aitmt_fallback_table_ready') && aitmt_fallback_translation_table_exists()) {
+    $schema_version = 5;
+
+    if ((int) get_option('aitmt_fallback_schema_version', 0) >= $schema_version && get_option('aitmt_fallback_table_ready') && aitmt_fallback_translation_table_exists()) {
         return;
     }
 
@@ -4991,17 +5450,30 @@ function aitmt_fallback_maybe_create_translation_table()
         translated_text longtext NOT NULL,
         status varchar(20) NOT NULL DEFAULT 'published',
         provider varchar(40) NOT NULL DEFAULT 'openai',
+        attempt_count int(10) unsigned NOT NULL DEFAULT 0,
+        last_attempt_at datetime DEFAULT NULL,
+        failed_reason text NOT NULL,
+        batch_id varchar(64) NOT NULL DEFAULT '',
+        source_type varchar(80) NOT NULL DEFAULT '',
+        object_id bigint(20) unsigned NOT NULL DEFAULT 0,
+        field_key varchar(120) NOT NULL DEFAULT '',
         created_at datetime NOT NULL,
         updated_at datetime NOT NULL,
         PRIMARY KEY  (id),
         UNIQUE KEY aitmt_lookup (source_hash, source_language, target_language, context),
         KEY target_language (target_language),
-        KEY status (status)
+        KEY status (status),
+        KEY status_updated (status, updated_at),
+        KEY batch_id (batch_id),
+        KEY source_type (source_type),
+        KEY object_id (object_id),
+        KEY field_key (field_key)
     ) {$charset_collate};";
 
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta($sql);
     update_option('aitmt_fallback_table_ready', 1, false);
+    update_option('aitmt_fallback_schema_version', $schema_version, false);
 }
 
 function aitmt_fallback_get_existing_translations($segments, $source_language, $target_language)
@@ -5024,7 +5496,7 @@ function aitmt_fallback_get_existing_translations($segments, $source_language, $
 
     // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic IN placeholders and table name are controlled above; all values are prepared.
     $prepared = $wpdb->prepare(
-        "SELECT source_hash, translated_text FROM {$table} WHERE source_hash IN ({$placeholders}) AND source_language = %s AND target_language = %s AND context = %s AND status IN ('published', 'manual', 'import')",
+        "SELECT source_hash, translated_text FROM {$table} WHERE source_hash IN ({$placeholders}) AND source_language = %s AND target_language = %s AND context = %s AND status IN ('published', 'manual', 'import', 'draft')",
         ...$args
     );
     // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
@@ -5049,7 +5521,7 @@ function aitmt_fallback_save_translation_batch($source_segments, $translated_seg
     }
 }
 
-function aitmt_fallback_save_translation($source_text, $translated_text, $source_language, $target_language, $status)
+function aitmt_fallback_save_translation($source_text, $translated_text, $source_language, $target_language, $status, $source_type = 'manual')
 {
     global $wpdb;
     $options = aitmt_fallback_options();
@@ -5075,30 +5547,45 @@ function aitmt_fallback_save_translation($source_text, $translated_text, $source
             'translated_text' => $translated_text,
             'status' => sanitize_key($status),
             'provider' => aitmt_fallback_active_provider(),
+            'source_type' => aitmt_fallback_normalize_source_type($source_type) ?: 'manual',
             'created_at' => $now,
             'updated_at' => $now,
         ),
-        array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
+        array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
     );
 
     return false !== $result;
 }
 
-function aitmt_fallback_enqueue_translation_batch($source_segments, $source_language, $target_language)
+function aitmt_fallback_enqueue_translation_batch($source_segments, $source_language, $target_language, $source_type = 'scan', $object_id = 0, $field_key = '')
 {
     foreach ($source_segments as $hash => $source_text) {
-        aitmt_fallback_enqueue_translation($source_text, $source_language, $target_language);
+        aitmt_fallback_enqueue_translation($source_text, $source_language, $target_language, $source_type, $object_id, $field_key);
     }
 }
 
-function aitmt_fallback_enqueue_translation($source_text, $source_language, $target_language)
+function aitmt_fallback_enqueue_translation($source_text, $source_language, $target_language, $source_type = 'scan', $object_id = 0, $field_key = '')
 {
     global $wpdb;
 
     aitmt_fallback_maybe_create_translation_table();
 
+    $source_type = aitmt_fallback_normalize_source_type($source_type);
+    if ('' === $source_type) {
+        aitmt_fallback_record_rejected_string('unknown_source_type', $source_text, array(
+            'source_type' => '',
+            'object_id' => absint($object_id),
+            'field_key' => $field_key,
+        ));
+        return false;
+    }
+
     $source_text = aitmt_fallback_normalize_text($source_text);
-    if ('' === $source_text) {
+    if (!aitmt_fallback_is_translatable_text($source_text, true, array(
+        'source_type' => $source_type,
+        'object_id' => absint($object_id),
+        'field_key' => $field_key,
+    ))) {
         return false;
     }
 
@@ -5134,10 +5621,13 @@ function aitmt_fallback_enqueue_translation($source_text, $source_language, $tar
             'translated_text' => '',
             'status' => 'queued',
             'provider' => aitmt_fallback_active_provider(),
+            'source_type' => $source_type,
+            'object_id' => absint($object_id),
+            'field_key' => aitmt_fallback_normalize_field_key($field_key),
             'created_at' => $now,
             'updated_at' => $now,
         ),
-        array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
+        array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s')
     );
 
     return false !== $result;
@@ -5164,112 +5654,836 @@ function aitmt_fallback_queued_count()
     );
 }
 
-function aitmt_fallback_process_queue($limit = 25)
+function aitmt_fallback_queue_lock_ttl()
+{
+    $options = aitmt_fallback_options();
+
+    return max(60, absint($options['queue_lock_ttl'] ?? 600));
+}
+
+function aitmt_fallback_processing_ttl()
+{
+    $options = aitmt_fallback_options();
+
+    return max(120, absint($options['processing_ttl'] ?? 900));
+}
+
+function aitmt_fallback_retry_limit()
+{
+    $options = aitmt_fallback_options();
+
+    return max(1, absint($options['retry_limit'] ?? 3));
+}
+
+function aitmt_fallback_normalize_source_type($source_type)
+{
+    $source_type = sanitize_key((string) $source_type);
+
+    if ('' === $source_type || 'unknown' === $source_type) {
+        return '';
+    }
+
+    return substr($source_type, 0, 80);
+}
+
+function aitmt_fallback_normalize_field_key($field_key)
+{
+    $field_key = sanitize_key((string) $field_key);
+
+    return substr($field_key, 0, 120);
+}
+
+function aitmt_fallback_is_valid_queue_source_type($source_type)
+{
+    return '' !== aitmt_fallback_normalize_source_type($source_type);
+}
+
+function aitmt_fallback_queue_batch_id($prefix = 'batch')
+{
+    $prefix = sanitize_key((string) $prefix);
+    $suffix = function_exists('wp_generate_uuid4') ? wp_generate_uuid4() : uniqid('', true);
+
+    return substr($prefix . '-' . preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $suffix), 0, 64);
+}
+
+function aitmt_fallback_acquire_queue_lock($owner = 'queue')
+{
+    $owner = sanitize_key((string) $owner);
+    $token = aitmt_fallback_queue_batch_id($owner);
+    $now = time();
+    $ttl = aitmt_fallback_queue_lock_ttl();
+    $lock = get_option('aitmt_queue_lock', array());
+
+    if (is_array($lock) && !empty($lock['expires']) && (int) $lock['expires'] > $now) {
+        return new WP_Error(
+            'aitmt_queue_locked',
+            sprintf('Translation queue is already running. Try again in %d second(s).', max(1, (int) $lock['expires'] - $now)),
+            array('status' => 423)
+        );
+    }
+
+    if (!empty($lock)) {
+        delete_option('aitmt_queue_lock');
+    }
+
+    $next_lock = array(
+        'token' => $token,
+        'owner' => $owner,
+        'created_at' => current_time('mysql'),
+        'expires' => $now + $ttl,
+    );
+
+    if (add_option('aitmt_queue_lock', $next_lock, '', false)) {
+        return $token;
+    }
+
+    return new WP_Error('aitmt_queue_locked', 'Translation queue is already running.', array('status' => 423));
+}
+
+function aitmt_fallback_release_queue_lock($token)
+{
+    $lock = get_option('aitmt_queue_lock', array());
+
+    if (is_array($lock) && isset($lock['token']) && hash_equals((string) $lock['token'], (string) $token)) {
+        delete_option('aitmt_queue_lock');
+    }
+}
+
+function aitmt_fallback_queue_lock_status()
+{
+    $lock = get_option('aitmt_queue_lock', array());
+
+    if (!is_array($lock) || empty($lock['expires']) || (int) $lock['expires'] <= time()) {
+        return array('active' => false, 'remaining' => 0, 'owner' => '');
+    }
+
+    return array(
+        'active' => true,
+        'remaining' => max(1, (int) $lock['expires'] - time()),
+        'owner' => isset($lock['owner']) ? sanitize_key((string) $lock['owner']) : '',
+    );
+}
+
+function aitmt_fallback_datetime_minus($seconds)
+{
+    return gmdate('Y-m-d H:i:s', time() - max(0, absint($seconds)));
+}
+
+function aitmt_fallback_reset_stale_processing_rows()
+{
+    global $wpdb;
+
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' === $table || !aitmt_fallback_translation_table_exists()) {
+        return array('requeued' => 0, 'failed' => 0);
+    }
+
+    $cutoff = aitmt_fallback_datetime_minus(aitmt_fallback_processing_ttl());
+    $retry_limit = aitmt_fallback_retry_limit();
+    $now = current_time('mysql');
+
+    $failed = (int) $wpdb->query(
+        $wpdb->prepare(
+            "UPDATE {$table} SET status = %s, failed_reason = %s, batch_id = %s, updated_at = %s WHERE status = %s AND last_attempt_at IS NOT NULL AND last_attempt_at < %s AND attempt_count >= %d",
+            'failed',
+            'Processing timed out after retry limit.',
+            '',
+            $now,
+            'processing',
+            $cutoff,
+            $retry_limit
+        )
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql(); values are prepared above.
+
+    $requeued = (int) $wpdb->query(
+        $wpdb->prepare(
+            "UPDATE {$table} SET status = %s, failed_reason = %s, batch_id = %s, updated_at = %s WHERE status = %s AND last_attempt_at IS NOT NULL AND last_attempt_at < %s AND attempt_count < %d",
+            'queued',
+            'Previous processing attempt timed out and was returned to queue.',
+            '',
+            $now,
+            'processing',
+            $cutoff,
+            $retry_limit
+        )
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql(); values are prepared above.
+
+    return array('requeued' => max(0, $requeued), 'failed' => max(0, $failed));
+}
+
+function aitmt_fallback_mark_exhausted_queued_rows()
+{
+    global $wpdb;
+
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' === $table || !aitmt_fallback_translation_table_exists()) {
+        return 0;
+    }
+
+    $retry_limit = aitmt_fallback_retry_limit();
+    $now = current_time('mysql');
+
+    return (int) $wpdb->query(
+        $wpdb->prepare(
+            "UPDATE {$table} SET status = %s, failed_reason = %s, updated_at = %s WHERE status = %s AND attempt_count >= %d",
+            'failed',
+            'Retry limit reached before queue processing.',
+            $now,
+            'queued',
+            $retry_limit
+        )
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql(); values are prepared above.
+}
+
+function aitmt_fallback_claim_queue_rows($table, $rows, $batch_id)
+{
+    global $wpdb;
+
+    $ids = array();
+    foreach ((array) $rows as $row) {
+        $ids[] = absint($row['id'] ?? 0);
+    }
+    $ids = array_values(array_filter(array_unique($ids)));
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $now = current_time('mysql');
+    $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+    $update_args = array_merge(array('processing', $now, $batch_id, '', $now, 'queued'), $ids);
+
+    $wpdb->query(
+        $wpdb->prepare(
+            "UPDATE {$table} SET status = %s, attempt_count = attempt_count + 1, last_attempt_at = %s, batch_id = %s, failed_reason = %s, updated_at = %s WHERE status = %s AND id IN ({$placeholders})",
+            ...$update_args
+        )
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name and placeholders are controlled; values are prepared above.
+
+    $select_args = array_merge(array($batch_id, 'processing'), $ids);
+
+    return $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT id, source_hash, source_text, source_language, target_language, attempt_count, source_type, object_id, field_key FROM {$table} WHERE batch_id = %s AND status = %s AND id IN ({$placeholders}) ORDER BY id ASC",
+            ...$select_args
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name and placeholders are controlled; values are prepared above.
+}
+
+function aitmt_fallback_mark_processing_rows_failed($table, $rows, $reason)
+{
+    global $wpdb;
+
+    $ids = array();
+    foreach ((array) $rows as $row) {
+        $id = absint($row['id'] ?? 0);
+        if ($id) {
+            $ids[] = $id;
+        }
+    }
+
+    $ids = array_values(array_filter(array_unique($ids)));
+    if (empty($ids)) {
+        return 0;
+    }
+
+    $reason = function_exists('mb_substr') ? mb_substr((string) $reason, 0, 500, 'UTF-8') : substr((string) $reason, 0, 500);
+    $now = current_time('mysql');
+    $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+    $args = array_merge(array('failed', $reason, '', $now, 'processing'), $ids);
+
+    return (int) $wpdb->query(
+        $wpdb->prepare(
+            "UPDATE {$table} SET status = %s, failed_reason = %s, batch_id = %s, updated_at = %s WHERE status = %s AND id IN ({$placeholders})",
+            ...$args
+        )
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name and placeholders are controlled; values are prepared above.
+}
+
+function aitmt_fallback_mark_processing_rows_after_failure($table, $rows, $reason)
+{
+    global $wpdb;
+
+    $retry_limit = aitmt_fallback_retry_limit();
+    $retry_ids = array();
+    $failed_ids = array();
+
+    foreach ((array) $rows as $row) {
+        $id = absint($row['id'] ?? 0);
+        if (!$id) {
+            continue;
+        }
+
+        if (absint($row['attempt_count'] ?? 0) >= $retry_limit) {
+            $failed_ids[] = $id;
+        } else {
+            $retry_ids[] = $id;
+        }
+    }
+
+    $now = current_time('mysql');
+    $reason = substr(wp_strip_all_tags((string) $reason), 0, 500);
+
+    if (!empty($failed_ids)) {
+        $placeholders = implode(',', array_fill(0, count($failed_ids), '%d'));
+        $args = array_merge(array('failed', $reason, '', $now, 'processing'), $failed_ids);
+        $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE {$table} SET status = %s, failed_reason = %s, batch_id = %s, updated_at = %s WHERE status = %s AND id IN ({$placeholders})",
+                ...$args
+            )
+        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name and placeholders are controlled; values are prepared above.
+    }
+
+    if (!empty($retry_ids)) {
+        $placeholders = implode(',', array_fill(0, count($retry_ids), '%d'));
+        $args = array_merge(array('queued', $reason, '', $now, 'processing'), $retry_ids);
+        $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE {$table} SET status = %s, failed_reason = %s, batch_id = %s, updated_at = %s WHERE status = %s AND id IN ({$placeholders})",
+                ...$args
+            )
+        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name and placeholders are controlled; values are prepared above.
+    }
+}
+
+function aitmt_fallback_queue_estimate()
 {
     global $wpdb;
 
     aitmt_fallback_maybe_create_translation_table();
 
-    $limit = max(1, min(100, absint($limit)));
+    $estimate = array(
+        'queued' => 0,
+        'unknown_queued' => 0,
+        'technical_queued' => 0,
+        'blocked_characters' => 0,
+        'billable_jobs' => 0,
+        'unique_sources' => 0,
+        'target_languages' => 0,
+        'characters' => 0,
+        'chars_by_language' => array(),
+        'google_cost' => 0.0,
+    );
     $table = aitmt_fallback_translation_table_sql();
-    if ('' === $table) {
-        return array(
-            'ok' => false,
-            'message' => 'Translation table is not available.',
-            'processed' => 0,
-        );
+    if ('' === $table || !aitmt_fallback_translation_table_exists()) {
+        return $estimate;
     }
-    $rows = $wpdb->get_results( // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql(); values are prepared below.
+
+    $total_row = $wpdb->get_row(
         $wpdb->prepare(
-            "SELECT id, source_hash, source_text, source_language, target_language FROM {$table} WHERE status = %s ORDER BY updated_at ASC, id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is controlled by aitmt_fallback_translation_table_sql().
-            'queued',
-            $limit
+            "SELECT COUNT(*) AS queued, SUM(CASE WHEN source_type = %s OR source_type = %s THEN 1 ELSE 0 END) AS unknown_queued FROM {$table} WHERE status = %s",
+            '',
+            'unknown',
+            'queued'
         ),
         ARRAY_A
-    );
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
 
-    if (empty($rows)) {
-        return array(
-            'ok' => true,
-            'message' => 'Queue is empty.',
-            'processed' => 0,
+    if (is_array($total_row)) {
+        $estimate['queued'] = absint($total_row['queued'] ?? 0);
+        $estimate['unknown_queued'] = absint($total_row['unknown_queued'] ?? 0);
+    }
+
+    $technical_stats = aitmt_fallback_technical_queue_stats();
+    $estimate['technical_queued'] = absint($technical_stats['rows'] ?? 0);
+    $estimate['blocked_characters'] = absint($technical_stats['characters'] ?? 0);
+
+    $row = $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT COUNT(*) AS billable_jobs, COUNT(DISTINCT source_hash) AS unique_sources, COUNT(DISTINCT target_language) AS target_languages, COALESCE(SUM(characters), 0) AS characters FROM (SELECT source_hash, target_language, MAX(CHAR_LENGTH(source_text)) AS characters FROM {$table} WHERE status = %s AND source_type <> %s AND source_type <> %s AND CHAR_LENGTH(source_text) BETWEEN 3 AND 1200 AND source_text NOT LIKE %s AND source_text NOT LIKE %s GROUP BY source_hash, target_language) aitmt_jobs",
+            'queued',
+            '',
+            'unknown',
+            'data:%',
+            '%;base64,%'
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
+
+    if (is_array($row)) {
+        $estimate['billable_jobs'] = absint($row['billable_jobs'] ?? 0);
+        $estimate['unique_sources'] = absint($row['unique_sources'] ?? 0);
+        $estimate['target_languages'] = absint($row['target_languages'] ?? 0);
+        $estimate['characters'] = absint($row['characters'] ?? 0);
+        $estimate['google_cost'] = aitmt_fallback_google_translation_cost_estimate($estimate['characters']);
+    }
+
+    $language_rows = $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT target_language, COUNT(*) AS jobs, COALESCE(SUM(characters), 0) AS characters FROM (SELECT target_language, source_hash, MAX(CHAR_LENGTH(source_text)) AS characters FROM {$table} WHERE status = %s AND source_type <> %s AND source_type <> %s AND CHAR_LENGTH(source_text) BETWEEN 3 AND 1200 AND source_text NOT LIKE %s AND source_text NOT LIKE %s GROUP BY target_language, source_hash) aitmt_language_jobs GROUP BY target_language ORDER BY characters DESC",
+            'queued',
+            '',
+            'unknown',
+            'data:%',
+            '%;base64,%'
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
+
+    foreach ((array) $language_rows as $language_row) {
+        $language = aitmt_fallback_normalize_language($language_row['target_language'] ?? '');
+        if ('' === $language) {
+            continue;
+        }
+
+        $estimate['chars_by_language'][$language] = array(
+            'jobs' => absint($language_row['jobs'] ?? 0),
+            'characters' => absint($language_row['characters'] ?? 0),
         );
     }
 
-    $groups = array();
-    foreach ($rows as $row) {
-        $key = $row['source_language'] . '|' . $row['target_language'];
+    return $estimate;
+}
 
-        if (!isset($groups[$key])) {
-            $groups[$key] = array(
-                'source_language' => $row['source_language'],
-                'target_language' => $row['target_language'],
-                'rows' => array(),
-                'segments' => array(),
-            );
-        }
+function aitmt_fallback_google_translation_cost_estimate($characters)
+{
+    $usd_per_million = (float) apply_filters('aitmt_google_translate_usd_per_million_chars', 20.0);
 
-        $groups[$key]['rows'][] = $row;
-        $groups[$key]['segments'][$row['source_hash']] = $row['source_text'];
-    }
+    return (max(0, absint($characters)) / 1000000) * $usd_per_million;
+}
 
-    $options = aitmt_fallback_options();
-    $processed = 0;
-    $routes = array();
-    $now = current_time('mysql');
-    $status = '1' === $options['draft_mode'] ? 'draft' : 'published';
+function aitmt_fallback_technical_queue_where_sql()
+{
+    return "status = %s AND (
+        source_type = %s
+        OR source_type = %s
+        OR CHAR_LENGTH(source_text) < %d
+        OR CHAR_LENGTH(source_text) > %d
+        OR source_text LIKE %s
+        OR source_text LIKE %s
+        OR source_text REGEXP %s
+        OR source_text REGEXP %s
+        OR source_text REGEXP %s
+        OR source_text REGEXP %s
+        OR source_text REGEXP %s
+        OR source_text REGEXP %s
+        OR source_text REGEXP %s
+    )";
+}
 
-    foreach ($groups as $group) {
-        $source_language = $group['source_language'];
-        $target_language = $group['target_language'];
-        $routes[] = $source_language . ' -> ' . $target_language;
-        $translated = aitmt_fallback_translate_with_provider($group['segments'], $source_language, $target_language);
-
-        if (is_wp_error($translated)) {
-            aitmt_fallback_log($translated->get_error_message());
-
-            return array(
-                'ok' => false,
-                'message' => $translated->get_error_message(),
-                'processed' => $processed,
-                'source_language' => $source_language,
-                'target_language' => $target_language,
-                'routes' => implode(', ', $routes),
-            );
-        }
-
-        foreach ($group['rows'] as $row) {
-            if (!isset($translated[$row['source_hash']])) {
-                continue;
-            }
-
-            $updated = $wpdb->update( // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql().
-                $table,
-                array(
-                    'translated_text' => (string) $translated[$row['source_hash']],
-                    'status' => $status,
-                    'provider' => aitmt_fallback_active_provider(),
-                    'updated_at' => $now,
-                ),
-                array('id' => (int) $row['id']),
-                array('%s', '%s', '%s', '%s'),
-                array('%d')
-            );
-
-            if (false !== $updated) {
-                $processed++;
-            }
-        }
-    }
-
+function aitmt_fallback_technical_queue_where_args($status = 'queued')
+{
     return array(
-        'ok' => true,
-        'message' => sprintf('Processed %d queued translation(s) across %d route(s).', $processed, count($groups)),
-        'processed' => $processed,
-        'routes' => implode(', ', $routes),
+        sanitize_key((string) $status),
+        '',
+        'unknown',
+        3,
+        1200,
+        'data:%',
+        '%;base64,%',
+        '^[[:space:]]*[\\{\\[]',
+        '^(https?:)?//',
+        '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$',
+        '^[0-9a-fA-F]{16,}$',
+        '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+        '\\.(jpg|jpeg|png|gif|webp|svg|css|js|json|xml|pdf|zip|woff2?|ttf|eot)(\\?.*)?$',
+        '^(elementor|wp|wc|woocommerce|css|js|data|aria|class|id|style|href|src|url|uuid|guid|nonce|token|key|settings?|layout|template|widget|container|section|column|heading|button|image|icon)[-_:.a-zA-Z0-9]*$',
     );
 }
 
+function aitmt_fallback_technical_queue_stats()
+{
+    global $wpdb;
+
+    $stats = array('rows' => 0, 'characters' => 0);
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' === $table || !aitmt_fallback_translation_table_exists()) {
+        return $stats;
+    }
+
+    $where = aitmt_fallback_technical_queue_where_sql();
+    $args = aitmt_fallback_technical_queue_where_args('queued');
+    $row = $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT COUNT(*) AS rows_count, COALESCE(SUM(CHAR_LENGTH(source_text)), 0) AS characters FROM {$table} WHERE {$where}",
+            ...$args
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
+
+    if (is_array($row)) {
+        $stats['rows'] = absint($row['rows_count'] ?? 0);
+        $stats['characters'] = absint($row['characters'] ?? 0);
+    }
+
+    return $stats;
+}
+
+function aitmt_fallback_queue_source_stats()
+{
+    global $wpdb;
+
+    aitmt_fallback_maybe_create_translation_table();
+
+    $stats = array();
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' === $table || !aitmt_fallback_translation_table_exists()) {
+        return $stats;
+    }
+
+    $rows = $wpdb->get_results(
+        "SELECT source_type, status, COUNT(*) AS total, COALESCE(SUM(CHAR_LENGTH(source_text)), 0) AS characters FROM {$table} GROUP BY source_type, status",
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reporting query has no user input; table name is validated by aitmt_fallback_translation_table_sql().
+
+    foreach ((array) $rows as $row) {
+        $source_type = sanitize_key((string) ($row['source_type'] ?? 'unknown'));
+        $status = sanitize_key((string) ($row['status'] ?? 'unknown'));
+        if (!isset($stats[$source_type])) {
+            $stats[$source_type] = array(
+                'queued' => 0,
+                'processing' => 0,
+                'failed' => 0,
+                'published' => 0,
+                'draft' => 0,
+                'manual' => 0,
+                'import' => 0,
+                'queued_characters' => 0,
+                'processing_characters' => 0,
+                'failed_characters' => 0,
+                'total_characters' => 0,
+                'characters' => 0,
+            );
+        }
+        if (!isset($stats[$source_type][$status])) {
+            $stats[$source_type][$status] = 0;
+        }
+        if (!isset($stats[$source_type][$status . '_characters'])) {
+            $stats[$source_type][$status . '_characters'] = 0;
+        }
+        $characters = absint($row['characters'] ?? 0);
+        $stats[$source_type][$status] += absint($row['total'] ?? 0);
+        $stats[$source_type][$status . '_characters'] += $characters;
+        $stats[$source_type]['total_characters'] += $characters;
+        $stats[$source_type]['characters'] = $stats[$source_type]['queued_characters'];
+    }
+
+    return $stats;
+}
+
+function aitmt_fallback_queue_source_type_label($source_type)
+{
+    $source_type = sanitize_key((string) $source_type);
+    if ('' === $source_type) {
+        return __('Legacy/missing source', 'ait-multilingual-translate');
+    }
+
+    if ('unknown' === $source_type) {
+        return __('Unknown source', 'ait-multilingual-translate');
+    }
+
+    return $source_type;
+}
+
+function aitmt_fallback_queue_debug_report()
+{
+    global $wpdb;
+
+    aitmt_fallback_maybe_create_translation_table();
+
+    $report = array(
+        'longest' => array(),
+        'source_types' => array(),
+        'object_ids' => array(),
+        'field_keys' => array(),
+        'duplicate_hashes' => array('groups' => 0, 'rows' => 0),
+        'target_languages' => array(),
+        'skipped_reasons' => array(),
+        'rejected_samples' => array(),
+    );
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' === $table || !aitmt_fallback_translation_table_exists()) {
+        return $report;
+    }
+
+    $report['longest'] = (array) $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT source_hash, target_language, source_type, object_id, field_key, CHAR_LENGTH(source_text) AS characters, LEFT(source_text, 180) AS sample FROM {$table} WHERE status = %s AND source_type <> %s AND source_type <> %s AND CHAR_LENGTH(source_text) BETWEEN 3 AND 1200 AND source_text NOT LIKE %s AND source_text NOT LIKE %s ORDER BY CHAR_LENGTH(source_text) DESC LIMIT %d",
+            'queued',
+            '',
+            'unknown',
+            'data:%',
+            '%;base64,%',
+            50
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Diagnostic query has prepared values and a validated table name.
+
+    $report['source_types'] = (array) $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT source_type, COUNT(*) AS rows_count, COUNT(DISTINCT source_hash) AS unique_sources, COALESCE(SUM(CHAR_LENGTH(source_text)), 0) AS characters FROM {$table} WHERE status = %s GROUP BY source_type ORDER BY rows_count DESC, characters DESC LIMIT %d",
+            'queued',
+            50
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Diagnostic query has prepared values and a validated table name.
+
+    $report['object_ids'] = (array) $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT object_id, COUNT(*) AS rows_count, COUNT(DISTINCT source_hash) AS unique_sources, COALESCE(SUM(CHAR_LENGTH(source_text)), 0) AS characters FROM {$table} WHERE status = %s GROUP BY object_id ORDER BY rows_count DESC, characters DESC LIMIT %d",
+            'queued',
+            50
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Diagnostic query has prepared values and a validated table name.
+
+    $report['field_keys'] = (array) $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT field_key, COUNT(*) AS rows_count, COUNT(DISTINCT source_hash) AS unique_sources, COALESCE(SUM(CHAR_LENGTH(source_text)), 0) AS characters FROM {$table} WHERE status = %s GROUP BY field_key ORDER BY rows_count DESC, characters DESC LIMIT %d",
+            'queued',
+            50
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Diagnostic query has prepared values and a validated table name.
+
+    $duplicate_row = $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT COUNT(*) AS groups_count, COALESCE(SUM(rows_count), 0) AS rows_count FROM (SELECT source_hash, target_language, COUNT(*) AS rows_count FROM {$table} WHERE status = %s GROUP BY source_hash, target_language HAVING COUNT(*) > 1) aitmt_duplicates",
+            'queued'
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Diagnostic query has prepared values and a validated table name.
+
+    if (is_array($duplicate_row)) {
+        $report['duplicate_hashes'] = array(
+            'groups' => absint($duplicate_row['groups_count'] ?? 0),
+            'rows' => absint($duplicate_row['rows_count'] ?? 0),
+        );
+    }
+
+    $report['target_languages'] = (array) $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT target_language, COUNT(*) AS rows_count, COUNT(DISTINCT source_hash) AS unique_sources, COALESCE(SUM(CHAR_LENGTH(source_text)), 0) AS characters FROM {$table} WHERE status = %s GROUP BY target_language ORDER BY rows_count DESC, characters DESC",
+            'queued'
+        ),
+        ARRAY_A
+    ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Diagnostic query has prepared values and a validated table name.
+
+    $rejected_log = aitmt_fallback_rejected_strings_log();
+    $report['skipped_reasons'] = isset($rejected_log['reasons']) && is_array($rejected_log['reasons']) ? $rejected_log['reasons'] : array();
+    $report['rejected_samples'] = isset($rejected_log['samples']) && is_array($rejected_log['samples']) ? array_slice($rejected_log['samples'], 0, 50) : array();
+
+    return $report;
+}
+
+function aitmt_fallback_process_queue($limit = 25, $external_lock = '')
+{
+    global $wpdb;
+
+    aitmt_fallback_maybe_create_translation_table();
+
+    $lock = (string) $external_lock;
+    $release_lock = false;
+
+    if ('' === $lock) {
+        $lock = aitmt_fallback_acquire_queue_lock('process_queue');
+        if (is_wp_error($lock)) {
+            return array(
+                'ok' => false,
+                'message' => $lock->get_error_message(),
+                'processed' => 0,
+                'locked' => true,
+            );
+        }
+        $release_lock = true;
+    }
+
+    try {
+        $limit = max(1, min(100, absint($limit)));
+        $table = aitmt_fallback_translation_table_sql();
+        if ('' === $table) {
+            return array(
+                'ok' => false,
+                'message' => 'Translation table is not available.',
+                'processed' => 0,
+            );
+        }
+
+        $stale = aitmt_fallback_reset_stale_processing_rows();
+        aitmt_fallback_mark_exhausted_queued_rows();
+
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT id, source_hash, source_text, source_language, target_language, source_type, object_id, field_key FROM {$table} WHERE status = %s AND attempt_count < %d AND source_type <> %s AND source_type <> %s ORDER BY updated_at ASC, id ASC LIMIT %d",
+                'queued',
+                aitmt_fallback_retry_limit(),
+                '',
+                'unknown',
+                $limit
+            ),
+            ARRAY_A
+        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql(); values are prepared above.
+
+        if (empty($rows)) {
+            $estimate = aitmt_fallback_queue_estimate();
+            $message = (!empty($estimate['unknown_queued']) || !empty($estimate['technical_queued']))
+                ? sprintf('No safe billable queue items are ready. %1$d unknown and %2$d technical/non-translatable queued item(s) are blocked and will not be sent to the provider.', absint($estimate['unknown_queued']), absint($estimate['technical_queued']))
+                : 'Queue is empty.';
+
+            return array(
+                'ok' => true,
+                'message' => $message,
+                'processed' => 0,
+                'stale_requeued' => absint($stale['requeued'] ?? 0),
+                'stale_failed' => absint($stale['failed'] ?? 0),
+            );
+        }
+
+        $groups = array();
+        foreach ($rows as $row) {
+            $key = $row['source_language'] . '|' . $row['target_language'];
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = array(
+                    'source_language' => $row['source_language'],
+                    'target_language' => $row['target_language'],
+                    'rows' => array(),
+                );
+            }
+
+            $groups[$key]['rows'][] = $row;
+        }
+
+        $options = aitmt_fallback_options();
+        $processed = 0;
+        $routes = array();
+        $now = current_time('mysql');
+        $status = '1' === $options['draft_mode'] ? 'draft' : 'published';
+
+        foreach ($groups as $group) {
+            $batch_id = aitmt_fallback_queue_batch_id('queue');
+            $claimed_rows = aitmt_fallback_claim_queue_rows($table, $group['rows'], $batch_id);
+            if (empty($claimed_rows)) {
+                continue;
+            }
+
+            $source_language = $group['source_language'];
+            $target_language = $group['target_language'];
+            $routes[] = $source_language . ' -> ' . $target_language;
+            $segments = array();
+            $source_type = 'queue';
+            $invalid_rows = array();
+            $valid_claimed_rows = array();
+
+            foreach ($claimed_rows as $row) {
+                if (!aitmt_fallback_is_valid_queue_source_type($row['source_type'] ?? '')) {
+                    aitmt_fallback_record_rejected_string('unknown_source_type', $row['source_text'] ?? '', array(
+                        'source_type' => isset($row['source_type']) ? $row['source_type'] : '',
+                        'object_id' => isset($row['object_id']) ? absint($row['object_id']) : 0,
+                        'field_key' => isset($row['field_key']) ? $row['field_key'] : '',
+                    ));
+                    $invalid_rows[] = $row;
+                    continue;
+                }
+
+                if (!aitmt_fallback_is_translatable_text($row['source_text'] ?? '', true, array(
+                    'source_type' => $row['source_type'] ?? '',
+                    'object_id' => isset($row['object_id']) ? absint($row['object_id']) : 0,
+                    'field_key' => isset($row['field_key']) ? $row['field_key'] : '',
+                ))) {
+                    $invalid_rows[] = $row;
+                    continue;
+                }
+
+                $valid_claimed_rows[] = $row;
+                $segments[$row['source_hash']] = $row['source_text'];
+                if (!empty($row['source_type']) && 'unknown' !== $row['source_type']) {
+                    $source_type = sanitize_key((string) $row['source_type']);
+                }
+            }
+
+            if (!empty($invalid_rows)) {
+                aitmt_fallback_mark_processing_rows_failed($table, $invalid_rows, 'Skipped unsafe or unknown queue item before provider request.');
+            }
+
+            $existing = aitmt_fallback_get_existing_translations($segments, $source_language, $target_language);
+            $segments = array_diff_key($segments, $existing);
+
+            if (empty($segments)) {
+                foreach ($valid_claimed_rows as $row) {
+                    $wpdb->update(
+                        $table,
+                        array(
+                            'status' => 'published',
+                            'failed_reason' => '',
+                            'batch_id' => '',
+                            'updated_at' => $now,
+                        ),
+                        array('id' => (int) $row['id']),
+                        array('%s', '%s', '%s', '%s'),
+                        array('%d')
+                    ); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql().
+                }
+                continue;
+            }
+
+            $translated = aitmt_fallback_translate_with_provider($segments, $source_language, $target_language, array(
+                'source_type' => $source_type,
+                'batch_id' => $batch_id,
+            ));
+
+            if (is_wp_error($translated)) {
+                aitmt_fallback_log($translated->get_error_message());
+                aitmt_fallback_mark_processing_rows_after_failure($table, $valid_claimed_rows, $translated->get_error_message());
+
+                return array(
+                    'ok' => false,
+                    'message' => $translated->get_error_message(),
+                    'processed' => $processed,
+                    'source_language' => $source_language,
+                    'target_language' => $target_language,
+                    'routes' => implode(', ', $routes),
+                    'batch_id' => $batch_id,
+                );
+            }
+
+            foreach ($valid_claimed_rows as $row) {
+                if (!isset($segments[$row['source_hash']])) {
+                    continue;
+                }
+
+                if (!isset($translated[$row['source_hash']])) {
+                    aitmt_fallback_mark_processing_rows_after_failure($table, array($row), 'Provider did not return a translation for this string.');
+                    continue;
+                }
+
+                $updated = $wpdb->update(
+                    $table,
+                    array(
+                        'translated_text' => (string) $translated[$row['source_hash']],
+                        'status' => $status,
+                        'provider' => aitmt_fallback_active_provider(),
+                        'failed_reason' => '',
+                        'batch_id' => '',
+                        'updated_at' => $now,
+                    ),
+                    array('id' => (int) $row['id']),
+                    array('%s', '%s', '%s', '%s', '%s', '%s'),
+                    array('%d')
+                ); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql().
+
+                if (false !== $updated) {
+                    $processed++;
+                }
+            }
+        }
+
+        return array(
+            'ok' => true,
+            'message' => sprintf('Processed %d queued translation(s) across %d route(s).', $processed, count($groups)),
+            'processed' => $processed,
+            'routes' => implode(', ', $routes),
+            'stale_requeued' => absint($stale['requeued'] ?? 0),
+            'stale_failed' => absint($stale['failed'] ?? 0),
+        );
+    } finally {
+        if ($release_lock) {
+            aitmt_fallback_release_queue_lock($lock);
+        }
+    }
+}
 function aitmt_fallback_enqueue_post_strings($post_id)
 {
     $post_id = absint($post_id);
@@ -5284,6 +6498,8 @@ function aitmt_fallback_enqueue_post_strings($post_id)
 
     $source_language = aitmt_fallback_source_language();
     $target_languages = array_values(array_diff(aitmt_fallback_enabled_languages(), array($source_language)));
+    $source_type = sanitize_key((string) get_post_type($post_id));
+    $source_type = '' === $source_type ? 'post' : $source_type;
     $strings = array();
 
     aitmt_fallback_add_scan_text($strings, get_the_title($post_id));
@@ -5300,7 +6516,7 @@ function aitmt_fallback_enqueue_post_strings($post_id)
     $queued = 0;
     foreach ($strings as $text) {
         foreach ($target_languages as $target_language) {
-            if (aitmt_fallback_enqueue_translation($text, $source_language, $target_language)) {
+            if (aitmt_fallback_enqueue_translation($text, $source_language, $target_language, $source_type, $post_id, 'auto_save')) {
                 $queued++;
             }
         }
@@ -5317,6 +6533,10 @@ function aitmt_fallback_scan_saved_post($post_id, $post, $update)
     $options = aitmt_fallback_options();
 
     if ('1' !== $options['scan_on_save']) {
+        return;
+    }
+
+    if (defined('WP_IMPORTING') && WP_IMPORTING) {
         return;
     }
 
@@ -5410,12 +6630,198 @@ function aitmt_fallback_translation_hash($text)
     return hash('sha256', aitmt_fallback_normalize_text($text));
 }
 
-function aitmt_fallback_is_translatable_text($text)
+function aitmt_fallback_text_length($text)
+{
+    return function_exists('mb_strlen') ? mb_strlen((string) $text, 'UTF-8') : strlen((string) $text);
+}
+
+function aitmt_fallback_non_translatable_reason($text, $field_key = '')
+{
+    $text = trim((string) $text);
+    $field_key = sanitize_key((string) $field_key);
+    $length = aitmt_fallback_text_length($text);
+
+    if ($length < 3) {
+        return 'too_short';
+    }
+
+    if ($length > 1200) {
+        return 'too_long';
+    }
+
+    if ('' !== $field_key && preg_match('/(^|_)(id|ids|uuid|guid|nonce|token|key|hash|class|classes|css|style|styles|script|scripts|url|href|src|srcset|icon|image|media|attachment|settings?|controls?|responsive|breakpoint|layout|template|widget_type|eltype|isinner)$/i', $field_key)) {
+        return 'technical_field_key';
+    }
+
+    if (preg_match('/^data:(?:image|text|application|font|video|audio)\//i', $text) || false !== stripos($text, ';base64,')) {
+        return 'data_uri';
+    }
+
+    if (preg_match('/^[A-Za-z0-9+\/]{160,}={0,2}$/', $text)) {
+        return 'base64';
+    }
+
+    if (function_exists('is_serialized') && is_serialized($text)) {
+        return 'serialized_php';
+    }
+
+    if (preg_match('/^[aObisC]:\d+:/', $text)) {
+        return 'serialized_php';
+    }
+
+    if ((preg_match('/^\{.*\}$/s', $text) || preg_match('/^\[.*\]$/s', $text)) && null !== json_decode($text, true)) {
+        return 'json';
+    }
+
+    if (preg_match('/^\{.*\}$/s', $text) || preg_match('/^\[.*\]$/s', $text)) {
+        return 'settings_block';
+    }
+
+    if (preg_match('/^(https?:)?\/\//i', $text) || preg_match('/^[^@\s]+@[^@\s]+\.[^@\s]+$/', $text)) {
+        return 'url_or_email';
+    }
+
+    if (preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $text)) {
+        return 'uuid';
+    }
+
+    if (preg_match('/^[a-f0-9]{16,}$/i', $text) || preg_match('/^[a-z0-9_-]{24,}$/i', $text)) {
+        return 'hash_or_token';
+    }
+
+    if (preg_match('/^#[a-f0-9]{3,8}$/i', $text)) {
+        return 'color_value';
+    }
+
+    if (preg_match('/^[\d\s[:punct:]]+$/u', $text) || preg_match('/^[\d\s.,:;+\-\/\\\\%€$£¥₾]+$/u', $text)) {
+        return 'number_or_punctuation';
+    }
+
+    if (preg_match('/^(data-|aria-|class|id|style|href|src|srcset|alt|title|role|rel|target|width|height|sizes)[\w-]*\s*=/i', $text)) {
+        return 'html_attribute';
+    }
+
+    if (preg_match('/<\s*(script|style|svg|path|iframe|canvas)\b/i', $text) || preg_match('/\b(function|var|let|const|document|window|jQuery|console)\b|=>|;\s*$/', $text)) {
+        return 'js_css_code';
+    }
+
+    if (preg_match('/^[MmZzLlHhVvCcSsQqTtAa][\d\s,.\-]+$/', $text)) {
+        return 'svg_path_data';
+    }
+
+    if (preg_match('/^(elementor|wp|wc|woocommerce|css|js|data|aria|class|id|style|href|src|url|uuid|guid|nonce|token|key|settings?|layout|template|widget|container|section|column|heading|button|image|icon)[-_:.a-z0-9]*$/i', $text)) {
+        return 'technical_keyword';
+    }
+
+    if (preg_match('/^[.#]?[a-z][a-z0-9_.:-]{2,}(?:\s+[.#]?[a-z][a-z0-9_.:-]{2,}){0,8}$/i', $text) && preg_match('/[_.:#-]/', $text) && !preg_match('/[^\x00-\x7F]/', $text) && !preg_match('/\s(?:and|or|the|for|with|to|from|in|on|of|a|an)\s/i', ' ' . $text . ' ')) {
+        return 'class_or_id';
+    }
+
+    if (preg_match('/\.(jpg|jpeg|png|gif|webp|svg|css|js|json|xml|pdf|zip|woff2?|ttf|eot)(?:\?.*)?$/i', $text)) {
+        return 'asset_or_file';
+    }
+
+    if ('[' === substr($text, 0, 1) && '' === trim(strip_shortcodes($text))) {
+        return 'shortcode_without_text';
+    }
+
+    $letters = preg_match_all('/\p{L}/u', $text, $matches);
+    $visible = preg_match_all('/[^\s]/u', $text, $visible_matches);
+    if ($visible > 0 && ($letters / $visible) < 0.4) {
+        return 'low_letter_ratio';
+    }
+
+    return '';
+}
+
+function aitmt_fallback_is_translatable_text($text, $record_rejection = false, $context = array())
+{
+    $context = is_array($context) ? $context : array();
+    $reason = aitmt_fallback_non_translatable_reason($text, isset($context['field_key']) ? $context['field_key'] : '');
+
+    if ('' !== $reason) {
+        if ($record_rejection) {
+            aitmt_fallback_record_rejected_string($reason, $text, $context);
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+function aitmt_fallback_record_rejected_string($reason, $text, $context = array())
+{
+    static $buffer = array();
+    static $registered = false;
+
+    $reason = sanitize_key((string) $reason);
+    if ('' === $reason) {
+        $reason = 'rejected';
+    }
+
+    $text = aitmt_fallback_normalize_text($text);
+    $context = is_array($context) ? $context : array();
+    $buffer[] = array(
+        'reason' => $reason,
+        'source_type' => isset($context['source_type']) ? sanitize_key((string) $context['source_type']) : '',
+        'object_id' => isset($context['object_id']) ? absint($context['object_id']) : 0,
+        'field_key' => isset($context['field_key']) ? aitmt_fallback_normalize_field_key($context['field_key']) : '',
+        'characters' => aitmt_fallback_text_length($text),
+        'sample' => function_exists('mb_substr') ? mb_substr($text, 0, 220, 'UTF-8') : substr($text, 0, 220),
+    );
+
+    if (!$registered) {
+        $registered = true;
+        add_action('shutdown', function () use (&$buffer) {
+            aitmt_fallback_flush_rejected_string_log($buffer);
+            $buffer = array();
+        }, 1);
+    }
+}
+
+function aitmt_fallback_flush_rejected_string_log($entries)
+{
+    if (empty($entries)) {
+        return;
+    }
+
+    $log = get_option('aitmt_rejected_strings_log', array());
+    $log = is_array($log) ? $log : array();
+    $log['reasons'] = isset($log['reasons']) && is_array($log['reasons']) ? $log['reasons'] : array();
+    $log['samples'] = isset($log['samples']) && is_array($log['samples']) ? $log['samples'] : array();
+
+    foreach ((array) $entries as $entry) {
+        $reason = sanitize_key((string) ($entry['reason'] ?? 'rejected'));
+        if (!isset($log['reasons'][$reason])) {
+            $log['reasons'][$reason] = array('count' => 0, 'characters' => 0);
+        }
+        $log['reasons'][$reason]['count']++;
+        $log['reasons'][$reason]['characters'] += absint($entry['characters'] ?? 0);
+        array_unshift($log['samples'], array_merge($entry, array('created_at' => current_time('mysql'))));
+    }
+
+    $log['samples'] = array_slice($log['samples'], 0, 50);
+    update_option('aitmt_rejected_strings_log', $log, false);
+}
+
+function aitmt_fallback_rejected_strings_log()
+{
+    $log = get_option('aitmt_rejected_strings_log', array());
+
+    return is_array($log) ? $log : array();
+}
+
+function aitmt_fallback_is_translatable_text_legacy($text)
 {
     $text = trim((string) $text);
     $length = function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text);
 
-    if ($length < 2) {
+    if ($length < 3) {
+        return false;
+    }
+
+    if ($length > 1200) {
         return false;
     }
 
@@ -5423,7 +6829,35 @@ function aitmt_fallback_is_translatable_text($text)
         return false;
     }
 
+    if (preg_match('/^[\d\s.,:;+\-\/\\\\%€$£¥₾]+$/u', $text)) {
+        return false;
+    }
+
     if (preg_match('/^\{.*\}$/s', $text) || preg_match('/^\[.*\]$/s', $text)) {
+        return false;
+    }
+
+    if (preg_match('/^(https?:)?\/\//i', $text) || preg_match('/^[^@\s]+@[^@\s]+\.[^@\s]+$/', $text)) {
+        return false;
+    }
+
+    if (preg_match('/^[a-f0-9]{16,}$/i', $text) || preg_match('/^[a-z0-9_-]{20,}$/i', $text)) {
+        return false;
+    }
+
+    if (preg_match('/^#[a-f0-9]{3,8}$/i', $text)) {
+        return false;
+    }
+
+    if (preg_match('/^(elementor|wp|wc|woocommerce|css|js|data|aria|class|id|style|href|src|url|uuid|guid|nonce|token|key|settings?|layout|template|widget|container|section|column|heading|button|image|icon)[-_:.a-z0-9]*$/i', $text)) {
+        return false;
+    }
+
+    if (preg_match('/^[.#]?[a-z][a-z0-9_.:-]{2,}(?:\s+[.#]?[a-z][a-z0-9_.:-]{2,}){0,8}$/i', $text) && preg_match('/[_.:#-]/', $text) && !preg_match('/[^\x00-\x7F]/', $text) && !preg_match('/\s(?:and|or|the|for|with|to|from|in|on|of|a|an)\s/i', ' ' . $text . ' ')) {
+        return false;
+    }
+
+    if (preg_match('/\.(jpg|jpeg|png|gif|webp|svg|css|js|json|xml|pdf|zip|woff2?|ttf|eot)$/i', $text)) {
         return false;
     }
 
@@ -5616,6 +7050,10 @@ function aitmt_fallback_ajax_auto_translate_frontend()
         wp_send_json_error(array('message' => __('Source and target languages are the same.', 'ait-multilingual-translate')), 400);
     }
 
+    if (!aitmt_fallback_is_translatable_text($source_text, true, array('source_type' => 'frontend_editor', 'field_key' => 'auto_translate'))) {
+        wp_send_json_error(array('message' => __('This text looks technical or non-translatable and was not sent to the provider.', 'ait-multilingual-translate')), 400);
+    }
+
     $provider = aitmt_fallback_active_provider();
     if ('' === aitmt_fallback_provider_key($provider)) {
         wp_send_json_error(array('message' => __('No translation provider configured.', 'ait-multilingual-translate')), 400);
@@ -5634,7 +7072,7 @@ function aitmt_fallback_ajax_auto_translate_frontend()
         );
     }
 
-    $translated = aitmt_fallback_translate_with_provider(array($hash => $source_text), $source_language, $target_language);
+    $translated = aitmt_fallback_translate_with_provider(array($hash => $source_text), $source_language, $target_language, array('source_type' => 'frontend_editor', 'batch_id' => aitmt_fallback_queue_batch_id('front')));
 
     if (is_wp_error($translated)) {
         $error_data = $translated->get_error_data();
@@ -5679,6 +7117,65 @@ function aitmt_fallback_provider_error_message_for_editor($error, $status = 500)
     return __('Translation failed. Please try again.', 'ait-multilingual-translate');
 }
 
+function aitmt_fallback_add_scan_source_text(&$source_buckets, $source_type, $text, $object_id = 0, $field_key = '')
+{
+    $source_type = aitmt_fallback_normalize_source_type($source_type);
+    if ('' === $source_type) {
+        aitmt_fallback_record_rejected_string('unknown_source_type', $text, array(
+            'source_type' => '',
+            'object_id' => absint($object_id),
+            'field_key' => $field_key,
+        ));
+        return;
+    }
+
+    $text = aitmt_fallback_normalize_text($text);
+
+    if (!aitmt_fallback_is_translatable_text($text, true, array(
+        'source_type' => $source_type,
+        'object_id' => absint($object_id),
+        'field_key' => $field_key,
+    ))) {
+        return;
+    }
+
+    if (!isset($source_buckets[$source_type])) {
+        $source_buckets[$source_type] = array();
+    }
+
+    $source_buckets[$source_type][aitmt_fallback_translation_hash($text)] = array(
+        'text' => $text,
+        'object_id' => absint($object_id),
+        'field_key' => aitmt_fallback_normalize_field_key($field_key),
+    );
+}
+
+function aitmt_fallback_add_scan_source_html(&$source_buckets, $source_type, $html, $object_id = 0, $field_key = '')
+{
+    foreach (aitmt_fallback_extract_strings_from_html($html) as $text) {
+        aitmt_fallback_add_scan_source_text($source_buckets, $source_type, $text, $object_id, $field_key);
+    }
+}
+
+function aitmt_fallback_scan_post_elementor_meta($post_id)
+{
+    $strings = array();
+
+    foreach (array('_elementor_data', '_elementor_page_settings') as $meta_key) {
+        foreach ((array) get_post_meta($post_id, $meta_key, false) as $raw_value) {
+            if (!is_scalar($raw_value)) {
+                continue;
+            }
+
+            $decoded = json_decode((string) $raw_value, true);
+            if (is_array($decoded)) {
+                aitmt_fallback_collect_elementor_scan_strings($strings, $decoded);
+            }
+        }
+    }
+
+    return array_values($strings);
+}
 function aitmt_fallback_scan_site_handler()
 {
     if (!current_user_can('manage_options')) {
@@ -5708,9 +7205,9 @@ function aitmt_fallback_scan_site()
         );
     }
 
-    $strings = array();
-    aitmt_fallback_add_scan_text($strings, get_bloginfo('name'));
-    aitmt_fallback_add_scan_text($strings, get_bloginfo('description'));
+    $source_buckets = array();
+    aitmt_fallback_add_scan_source_text($source_buckets, 'site', get_bloginfo('name'), 0, 'blogname');
+    aitmt_fallback_add_scan_source_text($source_buckets, 'site', get_bloginfo('description'), 0, 'description');
 
     $post_types = get_post_types(array('public' => true), 'names');
     unset($post_types['attachment']);
@@ -5726,15 +7223,18 @@ function aitmt_fallback_scan_site()
     ));
 
     foreach ((array) $posts as $post_id) {
-        aitmt_fallback_add_scan_text($strings, get_the_title($post_id));
-        aitmt_fallback_add_scan_text($strings, get_post_field('post_excerpt', $post_id));
+        $source_type = sanitize_key((string) get_post_type($post_id));
+        $source_type = '' === $source_type ? 'post' : $source_type;
+        aitmt_fallback_add_scan_source_text($source_buckets, $source_type, get_the_title($post_id), $post_id, 'post_title');
+        aitmt_fallback_add_scan_source_text($source_buckets, $source_type, get_post_field('post_excerpt', $post_id), $post_id, 'post_excerpt');
+        aitmt_fallback_add_scan_source_html($source_buckets, $source_type, get_post_field('post_content', $post_id), $post_id, 'post_content');
 
-        foreach (aitmt_fallback_extract_strings_from_html(get_post_field('post_content', $post_id)) as $text) {
-            $strings[aitmt_fallback_translation_hash($text)] = $text;
+        foreach (aitmt_fallback_scan_post_meta($post_id, true) as $text) {
+            aitmt_fallback_add_scan_source_text($source_buckets, $source_type . '_meta', $text, $post_id, 'post_meta');
         }
 
-        foreach (aitmt_fallback_scan_post_meta($post_id) as $text) {
-            $strings[aitmt_fallback_translation_hash($text)] = $text;
+        foreach (aitmt_fallback_scan_post_elementor_meta($post_id) as $text) {
+            aitmt_fallback_add_scan_source_text($source_buckets, 'elementor', $text, $post_id, 'elementor');
         }
     }
 
@@ -5747,10 +7247,8 @@ function aitmt_fallback_scan_site()
         }
 
         foreach ((array) $terms as $term) {
-            aitmt_fallback_add_scan_text($strings, $term->name);
-            foreach (aitmt_fallback_extract_strings_from_html($term->description) as $text) {
-                $strings[aitmt_fallback_translation_hash($text)] = $text;
-            }
+            aitmt_fallback_add_scan_source_text($source_buckets, 'taxonomy', $term->name, $term->term_id, 'term_name');
+            aitmt_fallback_add_scan_source_html($source_buckets, 'taxonomy', $term->description, $term->term_id, 'term_description');
         }
     }
 
@@ -5758,35 +7256,46 @@ function aitmt_fallback_scan_site()
         $items = wp_get_nav_menu_items($menu->term_id);
 
         foreach ((array) $items as $item) {
-            aitmt_fallback_add_scan_text($strings, $item->title);
-            aitmt_fallback_add_scan_text($strings, $item->attr_title);
-            aitmt_fallback_add_scan_text($strings, $item->description);
+            aitmt_fallback_add_scan_source_text($source_buckets, 'menu', $item->title, $item->ID, 'menu_title');
+            aitmt_fallback_add_scan_source_text($source_buckets, 'menu', $item->attr_title, $item->ID, 'menu_attr_title');
+            aitmt_fallback_add_scan_source_text($source_buckets, 'menu', $item->description, $item->ID, 'menu_description');
         }
     }
 
     foreach (aitmt_fallback_scan_widget_options() as $text) {
-        $strings[aitmt_fallback_translation_hash($text)] = $text;
+        aitmt_fallback_add_scan_source_text($source_buckets, 'widget', $text, 0, 'widget');
     }
 
+    $unique_strings = array();
     $queued = 0;
-    foreach ($strings as $text) {
-        foreach ($target_languages as $target_language) {
-            if (aitmt_fallback_enqueue_translation($text, $source_language, $target_language)) {
-                $queued++;
+    foreach ($source_buckets as $source_type => $strings) {
+        foreach ($strings as $hash => $item) {
+            $text = is_array($item) ? (string) ($item['text'] ?? '') : (string) $item;
+            $object_id = is_array($item) ? absint($item['object_id'] ?? 0) : 0;
+            $field_key = is_array($item) ? aitmt_fallback_normalize_field_key($item['field_key'] ?? '') : '';
+            if ('' === $text) {
+                continue;
+            }
+
+            $unique_strings[$hash] = $text;
+            foreach ($target_languages as $target_language) {
+                if (aitmt_fallback_enqueue_translation($text, $source_language, $target_language, $source_type, $object_id, $field_key)) {
+                    $queued++;
+                }
             }
         }
     }
 
     return array(
         'ok' => true,
-        'message' => sprintf('Scan finished. Found %d unique string(s), added %d new queue item(s).', count($strings), $queued),
-        'strings' => count($strings),
+        'message' => sprintf('Scan finished. Found %d unique string(s), added %d new queue item(s).', count($unique_strings), $queued),
+        'strings' => count($unique_strings),
         'queued' => $queued,
         'targets' => implode(', ', $target_languages),
     );
 }
 
-function aitmt_fallback_scan_post_meta($post_id)
+function aitmt_fallback_scan_post_meta($post_id, $exclude_elementor = false)
 {
     $allowed_private_keys = array(
         '_yoast_wpseo_title',
@@ -5802,6 +7311,10 @@ function aitmt_fallback_scan_post_meta($post_id)
     $strings = array();
 
     foreach ((array) $meta as $key => $values) {
+        if ($exclude_elementor && in_array($key, array('_elementor_data', '_elementor_page_settings'), true)) {
+            continue;
+        }
+
         if (0 === strpos((string) $key, '_') && !in_array($key, $allowed_private_keys, true)) {
             continue;
         }
@@ -5815,7 +7328,10 @@ function aitmt_fallback_scan_post_meta($post_id)
             $decoded = json_decode($raw, true);
 
             if (is_array($decoded)) {
-                aitmt_fallback_collect_scalar_scan_strings($strings, $decoded);
+                if (in_array($key, array('_elementor_data', '_elementor_page_settings'), true)) {
+                    aitmt_fallback_collect_elementor_scan_strings($strings, $decoded);
+                }
+                continue;
             } else {
                 foreach (aitmt_fallback_extract_strings_from_html($raw) as $text) {
                     $strings[aitmt_fallback_translation_hash($text)] = $text;
@@ -5848,21 +7364,72 @@ function aitmt_fallback_scan_widget_options()
     return array_values($strings);
 }
 
-function aitmt_fallback_collect_scalar_scan_strings(&$strings, $value, $depth = 0)
+function aitmt_fallback_collect_elementor_scan_strings(&$strings, $value, $depth = 0, $current_key = '')
 {
-    if ($depth > 5 || null === $value || is_bool($value)) {
+    if ($depth > 8 || null === $value || is_bool($value)) {
         return;
     }
 
     if (is_array($value) || is_object($value)) {
-        foreach ((array) $value as $child) {
-            aitmt_fallback_collect_scalar_scan_strings($strings, $child, $depth + 1);
+        foreach ((array) $value as $key => $child) {
+            aitmt_fallback_collect_elementor_scan_strings($strings, $child, $depth + 1, (string) $key);
         }
 
         return;
     }
 
     if (!is_scalar($value)) {
+        return;
+    }
+
+    $allowed_keys = array(
+        'title',
+        'text',
+        'editor',
+        'description',
+        'subtitle',
+        'heading',
+        'caption',
+        'alt',
+        'label',
+        'placeholder',
+        'button_text',
+        'link_text',
+        'tab_title',
+        'accordion_title',
+        'item_title',
+        'testimonial_content',
+        'html',
+    );
+
+    if (!in_array($current_key, $allowed_keys, true)) {
+        return;
+    }
+
+    foreach (aitmt_fallback_extract_strings_from_html((string) $value) as $text) {
+        $strings[aitmt_fallback_translation_hash($text)] = $text;
+    }
+}
+function aitmt_fallback_collect_scalar_scan_strings(&$strings, $value, $depth = 0, $current_key = '')
+{
+    if ($depth > 5 || null === $value || is_bool($value)) {
+        return;
+    }
+
+    if (is_array($value) || is_object($value)) {
+        foreach ((array) $value as $key => $child) {
+            aitmt_fallback_collect_scalar_scan_strings($strings, $child, $depth + 1, (string) $key);
+        }
+
+        return;
+    }
+
+    if (!is_scalar($value)) {
+        return;
+    }
+
+    $technical_key = sanitize_key((string) $current_key);
+    if ('' !== $technical_key && preg_match('/(^|_)(id|ids|uuid|guid|hash|token|nonce|secret|password|key|class|classes|css|style|styles|color|icon|image|url|href|src|width|height|size|order|sort|type|taxonomy|term|object|instance|encoded|cache|transient)(_|$)/', $technical_key)) {
         return;
     }
 
@@ -5905,7 +7472,7 @@ function aitmt_fallback_add_scan_text(&$strings, $text)
 {
     $text = aitmt_fallback_normalize_text($text);
 
-    if (!aitmt_fallback_is_translatable_text($text)) {
+    if (!aitmt_fallback_is_translatable_text($text, true, array('source_type' => 'scan', 'field_key' => 'html_text'))) {
         return;
     }
 
@@ -6431,7 +7998,7 @@ function aitmt_fallback_translation_matrix($limit = 60, $offset = 0, $search = '
     $having = '';
     if ('all' !== $status_filter) {
         $target_placeholders = implode(',', array_fill(0, count($targets), '%s'));
-        $complete_expression = "COUNT(DISTINCT CASE WHEN target_language IN ({$target_placeholders}) AND translated_text <> '' AND status IN ('published', 'manual', 'import') THEN target_language END)";
+        $complete_expression = "COUNT(DISTINCT CASE WHEN target_language IN ({$target_placeholders}) AND translated_text <> '' AND status IN ('published', 'manual', 'import', 'draft') THEN target_language END)";
         $having = ' HAVING ' . $complete_expression . ('translated' === $status_filter ? ' >= %d' : ' < %d');
         $args = array_merge($args, $targets, array(count($targets)));
     }
@@ -6523,7 +8090,7 @@ function aitmt_fallback_translation_matrix_total($search = '', $status_filter = 
     $having = '';
     if ('all' !== $status_filter) {
         $target_placeholders = implode(',', array_fill(0, count($targets), '%s'));
-        $complete_expression = "COUNT(DISTINCT CASE WHEN target_language IN ({$target_placeholders}) AND translated_text <> '' AND status IN ('published', 'manual', 'import') THEN target_language END)";
+        $complete_expression = "COUNT(DISTINCT CASE WHEN target_language IN ({$target_placeholders}) AND translated_text <> '' AND status IN ('published', 'manual', 'import', 'draft') THEN target_language END)";
         $having = ' HAVING ' . $complete_expression . ('translated' === $status_filter ? ' >= %d' : ' < %d');
         $args = array_merge($args, $targets, array(count($targets)));
     }
@@ -6881,6 +8448,7 @@ function aitmt_fallback_onboarding_page()
                         <option value="grok" <?php selected($options['provider'], 'grok'); ?>><?php esc_html_e('Grok / xAI', 'ait-multilingual-translate'); ?></option>
                     </select>
                     <p class="description"><?php esc_html_e('Saved translations are reused. The provider is used only for queue items that still need translation.', 'ait-multilingual-translate'); ?></p>
+                    <?php aitmt_fallback_render_provider_safety_assistant($options['provider']); ?>
                 </section>
                 <section class="aitmt-onboarding-step">
                     <span class="aitmt-step-number">4</span>
@@ -7231,6 +8799,12 @@ function aitmt_fallback_scanner_page()
     $stats = aitmt_fallback_language_stats();
     $options = aitmt_fallback_options();
     $provider_stats = aitmt_fallback_provider_stats_for(aitmt_fallback_active_provider());
+    $queue_estimate = aitmt_fallback_queue_estimate();
+    $source_stats = aitmt_fallback_queue_source_stats();
+    $queue_debug = aitmt_fallback_queue_debug_report();
+    $lock_status = aitmt_fallback_queue_lock_status();
+    $page_load_queued = absint($source_stats['page_load']['queued'] ?? 0);
+    $page_load_queued_characters = absint($source_stats['page_load']['queued_characters'] ?? 0);
 
     aitmt_fallback_admin_page_start(
         __('AI Translate - Scanner', 'ait-multilingual-translate'),
@@ -7244,11 +8818,18 @@ function aitmt_fallback_scanner_page()
             <code><?php echo esc_html('1' === $options['scan_on_save'] ? 'enabled' : 'disabled'); ?></code>
             <?php esc_html_e('Background processing:', 'ait-multilingual-translate'); ?>
             <code><?php echo esc_html('1' === $options['cron_enabled'] ? 'enabled' : 'disabled'); ?></code>
+            <?php esc_html_e('Page-load collection:', 'ait-multilingual-translate'); ?>
+            <code><?php echo esc_html('1' === $options['queue_missing'] ? 'enabled' : 'disabled'); ?></code>
             <?php esc_html_e('Translation Mode:', 'ait-multilingual-translate'); ?>
             <code><?php echo esc_html(aitmt_fallback_translation_mode_label()); ?></code>
             <?php esc_html_e('Quality:', 'ait-multilingual-translate'); ?>
             <code><?php echo esc_html(aitmt_fallback_quality_mode_label()); ?></code>
         </p>
+        <?php if ('1' === $options['queue_missing']) : ?>
+            <p class="notice notice-warning inline aitmt-inline-warning">
+                <?php esc_html_e('Page-load collection is enabled. It can add new queue rows while admins or visitors browse pages. Keep it disabled on production unless you intentionally collect missing strings from page views.', 'ait-multilingual-translate'); ?>
+            </p>
+        <?php endif; ?>
         <p class="description">
             <?php esc_html_e('Cost optimization:', 'ait-multilingual-translate'); ?>
             <code><?php echo esc_html(sprintf('requests %d / input tokens %d / output tokens %d / cost %.6f / cache hits %d / duplicates skipped %d', absint($provider_stats['requests'] ?? 0), absint($provider_stats['input_tokens'] ?? 0), absint($provider_stats['output_tokens'] ?? 0), (float) ($provider_stats['estimated_cost'] ?? 0), absint($provider_stats['cache_hits'] ?? 0), absint($provider_stats['duplicate_skipped'] ?? 0))); ?></code>
@@ -7262,6 +8843,177 @@ function aitmt_fallback_scanner_page()
                 </div>
             <?php endforeach; ?>
         </div>
+        <div class="aitmt-debug-result <?php echo !empty($lock_status['active']) ? 'is-bad' : 'is-good'; ?>">
+            <p><strong><?php esc_html_e('Queue lock:', 'ait-multilingual-translate'); ?></strong>
+                <?php echo !empty($lock_status['active']) ? esc_html(sprintf('active, owner %1$s, %2$d second(s) remaining', $lock_status['owner'], $lock_status['remaining'])) : esc_html__('inactive', 'ait-multilingual-translate'); ?>
+            </p>
+            <p>
+                <?php esc_html_e('Translate All estimate:', 'ait-multilingual-translate'); ?>
+                <code><?php echo esc_html(sprintf('%d queued row(s), %d unique source string(s), %d target-language job(s), %d billable character(s), estimated Google cost $%.4f', $queue_estimate['queued'], $queue_estimate['unique_sources'], $queue_estimate['billable_jobs'], $queue_estimate['characters'], $queue_estimate['google_cost'])); ?></code>
+            </p>
+            <p>
+                <?php esc_html_e('Blocked before provider:', 'ait-multilingual-translate'); ?>
+                <code><?php echo esc_html(sprintf('%d technical/unknown row(s), %d blocked character(s)', absint($queue_estimate['technical_queued'] ?? 0), absint($queue_estimate['blocked_characters'] ?? 0))); ?></code>
+            </p>
+            <?php if (!empty($queue_estimate['unknown_queued'])) : ?>
+                <p class="notice notice-warning inline aitmt-inline-warning">
+                    <?php echo esc_html(sprintf('%d unknown queued item(s) are blocked and will not be sent to the provider. Review the queue debug report, then use Clear unknown queue items if these rows are old or unsafe.', absint($queue_estimate['unknown_queued']))); ?>
+                </p>
+            <?php endif; ?>
+            <?php if (!empty($queue_estimate['technical_queued'])) : ?>
+                <p class="notice notice-warning inline aitmt-inline-warning">
+                    <?php echo esc_html(sprintf('%d technical or non-translatable queued item(s) are blocked. Translate All is disabled until these rows are cleared.', absint($queue_estimate['technical_queued']))); ?>
+                </p>
+            <?php endif; ?>
+            <?php if (!empty($queue_estimate['chars_by_language'])) : ?>
+                <p>
+                    <?php esc_html_e('Billable by language:', 'ait-multilingual-translate'); ?>
+                    <?php foreach ($queue_estimate['chars_by_language'] as $language => $language_row) : ?>
+                        <code><?php echo esc_html(strtoupper($language) . ': ' . absint($language_row['jobs'] ?? 0) . ' jobs / ' . absint($language_row['characters'] ?? 0) . ' chars'); ?></code>
+                    <?php endforeach; ?>
+                </p>
+            <?php endif; ?>
+        </div>
+        <?php if (!empty($source_stats)) : ?>
+            <div class="aitmt-debug-result">
+                <p><strong><?php esc_html_e('Queue source report:', 'ait-multilingual-translate'); ?></strong></p>
+                <div class="aitmt-mini-stats">
+                    <?php foreach ($source_stats as $source_type => $source_row) : ?>
+                        <div class="aitmt-mini-stat">
+                            <span><?php echo esc_html(aitmt_fallback_queue_source_type_label($source_type)); ?></span>
+                            <strong><?php echo esc_html((string) absint($source_row['queued'] ?? 0)); ?></strong>
+                            <small><?php echo esc_html(sprintf('processing %d / failed %d / queued chars %d / total chars %d', absint($source_row['processing'] ?? 0), absint($source_row['failed'] ?? 0), absint($source_row['queued_characters'] ?? 0), absint($source_row['total_characters'] ?? 0))); ?></small>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <details class="aitmt-debug-result">
+            <summary><strong><?php esc_html_e('Queue debug report', 'ait-multilingual-translate'); ?></strong></summary>
+            <p>
+                <?php esc_html_e('Duplicate hash groups:', 'ait-multilingual-translate'); ?>
+                <code><?php echo esc_html((string) absint($queue_debug['duplicate_hashes']['groups'] ?? 0)); ?></code>
+                <?php esc_html_e('duplicate rows:', 'ait-multilingual-translate'); ?>
+                <code><?php echo esc_html((string) absint($queue_debug['duplicate_hashes']['rows'] ?? 0)); ?></code>
+            </p>
+
+            <h3><?php esc_html_e('Top skipped reasons', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Reason', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Skipped strings', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ((array) ($queue_debug['skipped_reasons'] ?? array()) as $reason => $row) : ?>
+                        <tr>
+                            <td><code><?php echo esc_html((string) $reason); ?></code></td>
+                            <td><?php echo esc_html((string) absint($row['count'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['characters'] ?? 0)); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (empty($queue_debug['skipped_reasons'])) : ?>
+                        <tr><td colspan="3"><?php esc_html_e('No rejected technical strings recorded yet.', 'ait-multilingual-translate'); ?></td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+
+            <h3><?php esc_html_e('Top source types', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Source type', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Rows', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Unique sources', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ((array) ($queue_debug['source_types'] ?? array()) as $row) : ?>
+                        <tr>
+                            <td><code><?php echo esc_html((string) ($row['source_type'] ?? '')); ?></code></td>
+                            <td><?php echo esc_html((string) absint($row['rows_count'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['unique_sources'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['characters'] ?? 0)); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <h3><?php esc_html_e('Rows by target language', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Language', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Rows', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Unique sources', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ((array) ($queue_debug['target_languages'] ?? array()) as $row) : ?>
+                        <tr>
+                            <td><code><?php echo esc_html(strtoupper((string) ($row['target_language'] ?? ''))); ?></code></td>
+                            <td><?php echo esc_html((string) absint($row['rows_count'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['unique_sources'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['characters'] ?? 0)); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <h3><?php esc_html_e('Top object IDs', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Object ID', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Rows', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Unique sources', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ((array) ($queue_debug['object_ids'] ?? array()) as $row) : ?>
+                        <tr>
+                            <td><code><?php echo esc_html((string) absint($row['object_id'] ?? 0)); ?></code></td>
+                            <td><?php echo esc_html((string) absint($row['rows_count'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['unique_sources'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['characters'] ?? 0)); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <h3><?php esc_html_e('Top field keys', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Field key', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Rows', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Unique sources', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ((array) ($queue_debug['field_keys'] ?? array()) as $row) : ?>
+                        <tr>
+                            <td><code><?php echo esc_html((string) ($row['field_key'] ?? '')); ?></code></td>
+                            <td><?php echo esc_html((string) absint($row['rows_count'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['unique_sources'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['characters'] ?? 0)); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <h3><?php esc_html_e('Top 50 longest queued strings', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Chars', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Language', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Source type', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Object', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Field', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Sample', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Hash', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ((array) ($queue_debug['longest'] ?? array()) as $row) : ?>
+                        <tr>
+                            <td><?php echo esc_html((string) absint($row['characters'] ?? 0)); ?></td>
+                            <td><code><?php echo esc_html(strtoupper((string) ($row['target_language'] ?? ''))); ?></code></td>
+                            <td><code><?php echo esc_html((string) ($row['source_type'] ?? '')); ?></code></td>
+                            <td><code><?php echo esc_html((string) absint($row['object_id'] ?? 0)); ?></code></td>
+                            <td><code><?php echo esc_html((string) ($row['field_key'] ?? '')); ?></code></td>
+                            <td><?php echo esc_html((string) ($row['sample'] ?? '')); ?></td>
+                            <td><code><?php echo esc_html((string) ($row['source_hash'] ?? '')); ?></code></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <h3><?php esc_html_e('Top 50 rejected technical strings', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Time', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Reason', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Source type', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Object', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Field', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Chars', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Sample', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ((array) ($queue_debug['rejected_samples'] ?? array()) as $row) : ?>
+                        <tr>
+                            <td><?php echo esc_html((string) ($row['created_at'] ?? '')); ?></td>
+                            <td><code><?php echo esc_html((string) ($row['reason'] ?? '')); ?></code></td>
+                            <td><code><?php echo esc_html((string) ($row['source_type'] ?? '')); ?></code></td>
+                            <td><code><?php echo esc_html((string) absint($row['object_id'] ?? 0)); ?></code></td>
+                            <td><code><?php echo esc_html((string) ($row['field_key'] ?? '')); ?></code></td>
+                            <td><?php echo esc_html((string) absint($row['characters'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) ($row['sample'] ?? '')); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (empty($queue_debug['rejected_samples'])) : ?>
+                        <tr><td colspan="7"><?php esc_html_e('No rejected technical string samples recorded yet.', 'ait-multilingual-translate'); ?></td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </details>
 
         <?php if (!empty($scan_result)) : ?>
             <div class="aitmt-debug-result <?php echo !empty($scan_result['ok']) ? 'is-good' : 'is-bad'; ?>">
@@ -7304,11 +9056,52 @@ function aitmt_fallback_scanner_page()
             <input type="hidden" name="action" value="aitmt_process_queue">
             <?php submit_button(__('Process translation queue', 'ait-multilingual-translate'), 'primary', 'submit', false); ?>
         </form>
-        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block;margin-right:8px">
-            <?php wp_nonce_field('aitmt_translate_all_queue'); ?>
-            <input type="hidden" name="action" value="aitmt_translate_all_queue">
-            <?php submit_button(__('Translate All', 'ait-multilingual-translate'), 'primary', 'submit', false); ?>
-        </form>
+        <?php if (empty($queue_estimate['unknown_queued']) && empty($queue_estimate['technical_queued'])) : ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block;margin-right:8px;vertical-align:top">
+                <?php wp_nonce_field('aitmt_translate_all_queue'); ?>
+                <input type="hidden" name="action" value="aitmt_translate_all_queue">
+                <label class="aitmt-checkbox-row" style="margin:0 0 8px">
+                    <input type="checkbox" name="aitmt_confirm_translate_all" value="1" required>
+                    <span><?php echo esc_html(sprintf('I understand this may send about %d billable character(s) across %d target-language job(s) to the active provider.', absint($queue_estimate['characters']), absint($queue_estimate['billable_jobs']))); ?></span>
+                </label>
+                <?php submit_button(__('Translate All', 'ait-multilingual-translate'), 'primary', 'submit', false); ?>
+            </form>
+        <?php else : ?>
+            <button type="button" class="button button-primary" disabled><?php esc_html_e('Translate All blocked', 'ait-multilingual-translate'); ?></button>
+        <?php endif; ?>
+        <?php if (!empty($queue_estimate['unknown_queued'])) : ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block;margin-right:8px;vertical-align:top">
+                <?php wp_nonce_field('aitmt_clear_unknown_queue'); ?>
+                <input type="hidden" name="action" value="aitmt_clear_unknown_queue">
+                <label class="aitmt-checkbox-row" style="margin:0 0 8px">
+                    <input type="checkbox" name="aitmt_confirm_clear_unknown" value="1" required>
+                    <span><?php echo esc_html(sprintf('I understand this will delete %d queued item(s) with unknown source type.', absint($queue_estimate['unknown_queued']))); ?></span>
+                </label>
+                <?php submit_button(__('Clear unknown queue items', 'ait-multilingual-translate'), 'secondary', 'submit', false); ?>
+            </form>
+        <?php endif; ?>
+        <?php if (!empty($queue_estimate['technical_queued'])) : ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block;margin-right:8px;vertical-align:top">
+                <?php wp_nonce_field('aitmt_clear_technical_queue'); ?>
+                <input type="hidden" name="action" value="aitmt_clear_technical_queue">
+                <label class="aitmt-checkbox-row" style="margin:0 0 8px">
+                    <input type="checkbox" name="aitmt_confirm_clear_technical" value="1" required>
+                    <span><?php echo esc_html(sprintf('I understand this will delete %d technical/non-translatable queued item(s), about %d character(s).', absint($queue_estimate['technical_queued']), absint($queue_estimate['blocked_characters']))); ?></span>
+                </label>
+                <?php submit_button(__('Clear technical queue items', 'ait-multilingual-translate'), 'secondary', 'submit', false); ?>
+            </form>
+        <?php endif; ?>
+        <?php if (!empty($page_load_queued)) : ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block;margin-right:8px;vertical-align:top">
+                <?php wp_nonce_field('aitmt_clear_page_load_queue'); ?>
+                <input type="hidden" name="action" value="aitmt_clear_page_load_queue">
+                <label class="aitmt-checkbox-row" style="margin:0 0 8px">
+                    <input type="checkbox" name="aitmt_confirm_clear_page_load" value="1" required>
+                    <span><?php echo esc_html(sprintf('I understand this will delete %1$d queued page-load item(s), about %2$d queued character(s).', $page_load_queued, $page_load_queued_characters)); ?></span>
+                </label>
+                <?php submit_button(__('Clear page-load queue items', 'ait-multilingual-translate'), 'secondary', 'submit', false); ?>
+            </form>
+        <?php endif; ?>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block">
             <?php wp_nonce_field('aitmt_clear_queue'); ?>
             <input type="hidden" name="action" value="aitmt_clear_queue">
@@ -7322,6 +9115,86 @@ function aitmt_fallback_scanner_page()
     aitmt_fallback_admin_page_end();
 }
 
+function aitmt_fallback_usage_page()
+{
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    $summary = aitmt_fallback_provider_request_log_summary();
+    $entries = aitmt_fallback_provider_request_log_entries();
+    $source_stats = aitmt_fallback_queue_source_stats();
+
+    aitmt_fallback_admin_page_start(
+        __('AI Translate - Usage', 'ait-multilingual-translate'),
+        __('Review provider request usage, character counts, queue sources and blocked requests.', 'ait-multilingual-translate')
+    );
+    ?>
+    <div class="aitmt-wide-card">
+        <h2><?php esc_html_e('Provider Usage', 'ait-multilingual-translate'); ?></h2>
+        <div class="aitmt-mini-stats">
+            <div class="aitmt-mini-stat"><span><?php esc_html_e('Today', 'ait-multilingual-translate'); ?></span><strong><?php echo esc_html((string) absint($summary['today'] ?? 0)); ?></strong><small><?php esc_html_e('characters', 'ait-multilingual-translate'); ?></small></div>
+            <div class="aitmt-mini-stat"><span><?php esc_html_e('This month', 'ait-multilingual-translate'); ?></span><strong><?php echo esc_html((string) absint($summary['month'] ?? 0)); ?></strong><small><?php esc_html_e('characters', 'ait-multilingual-translate'); ?></small></div>
+            <div class="aitmt-mini-stat"><span><?php esc_html_e('Successful', 'ait-multilingual-translate'); ?></span><strong><?php echo esc_html((string) absint($summary['success'] ?? 0)); ?></strong><small><?php esc_html_e('requests', 'ait-multilingual-translate'); ?></small></div>
+            <div class="aitmt-mini-stat"><span><?php esc_html_e('Blocked', 'ait-multilingual-translate'); ?></span><strong><?php echo esc_html((string) absint($summary['blocked'] ?? 0)); ?></strong><small><?php esc_html_e('before API or by provider', 'ait-multilingual-translate'); ?></small></div>
+            <div class="aitmt-mini-stat"><span><?php esc_html_e('Errors', 'ait-multilingual-translate'); ?></span><strong><?php echo esc_html((string) absint($summary['error'] ?? 0)); ?></strong><small><?php esc_html_e('requests', 'ait-multilingual-translate'); ?></small></div>
+        </div>
+
+        <?php if (!empty($source_stats)) : ?>
+            <h3><?php esc_html_e('Queue Sources', 'ait-multilingual-translate'); ?></h3>
+            <table class="widefat striped">
+                <thead><tr><th><?php esc_html_e('Source type', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Queued', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Processing', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Failed', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Queued chars', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Total chars', 'ait-multilingual-translate'); ?></th></tr></thead>
+                <tbody>
+                    <?php foreach ($source_stats as $source_type => $row) : ?>
+                        <tr>
+                            <td><code><?php echo esc_html(aitmt_fallback_queue_source_type_label($source_type)); ?></code></td>
+                            <td><?php echo esc_html((string) absint($row['queued'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['processing'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['failed'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['queued_characters'] ?? 0)); ?></td>
+                            <td><?php echo esc_html((string) absint($row['total_characters'] ?? 0)); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+
+        <h3><?php esc_html_e('Recent Provider Requests', 'ait-multilingual-translate'); ?></h3>
+        <table class="widefat striped">
+            <thead>
+                <tr>
+                    <th><?php esc_html_e('Time', 'ait-multilingual-translate'); ?></th>
+                    <th><?php esc_html_e('Provider', 'ait-multilingual-translate'); ?></th>
+                    <th><?php esc_html_e('Source', 'ait-multilingual-translate'); ?></th>
+                    <th><?php esc_html_e('Target', 'ait-multilingual-translate'); ?></th>
+                    <th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th>
+                    <th><?php esc_html_e('Batch', 'ait-multilingual-translate'); ?></th>
+                    <th><?php esc_html_e('Status', 'ait-multilingual-translate'); ?></th>
+                    <th><?php esc_html_e('Error', 'ait-multilingual-translate'); ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach (array_slice($entries, 0, 100) as $entry) : ?>
+                    <tr>
+                        <td><?php echo esc_html((string) ($entry['created_at'] ?? '')); ?></td>
+                        <td><code><?php echo esc_html((string) ($entry['provider'] ?? '')); ?></code></td>
+                        <td><code><?php echo esc_html((string) ($entry['source_type'] ?? '')); ?></code></td>
+                        <td><?php echo esc_html((string) ($entry['source_language'] ?? '') . ' -> ' . (string) ($entry['target_language'] ?? '')); ?></td>
+                        <td><?php echo esc_html((string) absint($entry['characters'] ?? 0)); ?></td>
+                        <td><code><?php echo esc_html((string) ($entry['batch_id'] ?? '')); ?></code></td>
+                        <td><code><?php echo esc_html((string) ($entry['status'] ?? '')); ?></code></td>
+                        <td><?php echo esc_html((string) ($entry['error'] ?? '')); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if (empty($entries)) : ?>
+                    <tr><td colspan="8"><?php esc_html_e('No provider requests logged yet.', 'ait-multilingual-translate'); ?></td></tr>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php
+    aitmt_fallback_admin_page_end();
+}
 function aitmt_fallback_debugger_page()
 {
     if (!current_user_can('manage_options')) {
@@ -7378,6 +9251,14 @@ function aitmt_fallback_debugger_page()
             aitmt_fallback_render_debug_value('Duplicate strings skipped', (string) absint($provider_stats['duplicate_skipped'] ?? 0), true);
             aitmt_fallback_render_debug_value('Translation table', aitmt_fallback_translation_table_exists() ? aitmt_fallback_translation_table() : 'missing', aitmt_fallback_translation_table_exists());
             aitmt_fallback_render_debug_value('Queued strings', (string) aitmt_fallback_queued_count(), true);
+            $queue_lock = aitmt_fallback_queue_lock_status();
+            aitmt_fallback_render_debug_value('Queue lock', !empty($queue_lock['active']) ? sprintf('active (%s, %d seconds)', $queue_lock['owner'], $queue_lock['remaining']) : 'inactive', empty($queue_lock['active']));
+            aitmt_fallback_render_debug_value('Queue lock TTL', (string) aitmt_fallback_queue_lock_ttl(), true);
+            aitmt_fallback_render_debug_value('Processing TTL', (string) aitmt_fallback_processing_ttl(), true);
+            aitmt_fallback_render_debug_value('Retry limit', (string) aitmt_fallback_retry_limit(), true);
+            $request_log_summary = aitmt_fallback_provider_request_log_summary();
+            aitmt_fallback_render_debug_value('Logged provider chars today', (string) absint($request_log_summary['today'] ?? 0), true);
+            aitmt_fallback_render_debug_value('Logged provider chars this month', (string) absint($request_log_summary['month'] ?? 0), true);
             aitmt_fallback_render_debug_value('Saved translations', (string) aitmt_fallback_translation_count(), true);
             aitmt_fallback_render_debug_value('Last error', $last_error ? $last_error : 'none', !$last_error);
             aitmt_fallback_render_debug_value('Extended file logging', $debug_file_enabled ? 'enabled' : 'disabled', !$debug_file_enabled ? null : true);
@@ -7630,6 +9511,34 @@ function aitmt_fallback_translate_all_queue_handler()
 
     check_admin_referer('aitmt_translate_all_queue');
 
+    $confirmed = !empty($_POST['aitmt_confirm_translate_all']) && '1' === sanitize_text_field(wp_unslash((string) $_POST['aitmt_confirm_translate_all']));
+    if (!$confirmed) {
+        update_option('aitmt_queue_result', array(
+            'ok' => false,
+            'message' => __('Translate All was not started because the cost confirmation checkbox was not selected.', 'ait-multilingual-translate'),
+            'processed' => 0,
+            'created_at' => current_time('mysql'),
+        ), false);
+        wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+        exit;
+    }
+
+    $estimate = aitmt_fallback_queue_estimate();
+    if (!empty($estimate['unknown_queued']) || !empty($estimate['technical_queued'])) {
+        update_option('aitmt_queue_result', array(
+            'ok' => false,
+            'message' => sprintf(
+                'Translate All was blocked because the queue contains %1$d unknown and %2$d technical/non-translatable queued item(s). Clear these rows before sending text to the provider.',
+                absint($estimate['unknown_queued'] ?? 0),
+                absint($estimate['technical_queued'] ?? 0)
+            ),
+            'processed' => 0,
+            'created_at' => current_time('mysql'),
+        ), false);
+        wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+        exit;
+    }
+
     $options = aitmt_fallback_options();
     $limit = isset($options['max_segments_per_request']) ? absint($options['max_segments_per_request']) : 40;
     $limit = max(1, min(100, $limit));
@@ -7640,27 +9549,44 @@ function aitmt_fallback_translate_all_queue_handler()
     $processed = 0;
     $batches = 0;
     $routes = array();
+    $lock = aitmt_fallback_acquire_queue_lock('translate_all');
+    if (is_wp_error($lock)) {
+        update_option('aitmt_queue_result', array(
+            'ok' => false,
+            'message' => $lock->get_error_message(),
+            'processed' => 0,
+            'locked' => true,
+            'created_at' => current_time('mysql'),
+        ), false);
+        wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+        exit;
+    }
+
     $last_result = array(
         'ok' => true,
         'message' => 'Queue is empty.',
         'processed' => 0,
     );
 
-    while ($queued_before > 0 && $batches < $max_batches && time() < $deadline) {
-        $result = aitmt_fallback_process_queue($limit);
-        $last_result = is_array($result) ? $result : $last_result;
-        $batches++;
+    try {
+        while ($queued_before > 0 && $batches < $max_batches && time() < $deadline) {
+            $result = aitmt_fallback_process_queue($limit, $lock);
+            $last_result = is_array($result) ? $result : $last_result;
+            $batches++;
 
-        if (!empty($last_result['routes'])) {
-            $routes[] = (string) $last_result['routes'];
+            if (!empty($last_result['routes'])) {
+                $routes[] = (string) $last_result['routes'];
+            }
+
+            $batch_processed = isset($last_result['processed']) ? absint($last_result['processed']) : 0;
+            $processed += $batch_processed;
+
+            if (empty($last_result['ok']) || $batch_processed < 1 || aitmt_fallback_queued_count() < 1) {
+                break;
+            }
         }
-
-        $batch_processed = isset($last_result['processed']) ? absint($last_result['processed']) : 0;
-        $processed += $batch_processed;
-
-        if (empty($last_result['ok']) || $batch_processed < 1 || aitmt_fallback_queued_count() < 1) {
-            break;
-        }
+    } finally {
+        aitmt_fallback_release_queue_lock($lock);
     }
 
     $remaining = aitmt_fallback_queued_count();
@@ -7676,6 +9602,8 @@ function aitmt_fallback_translate_all_queue_handler()
             $queued_before,
             isset($last_result['message']) ? (string) $last_result['message'] : __('Provider error.', 'ait-multilingual-translate')
         );
+    } elseif ($remaining > 0 && $processed < 1 && !empty($last_result['message'])) {
+        $message = (string) $last_result['message'];
     } elseif ($remaining > 0) {
         $message = sprintf(
             /* translators: 1: processed count, 2: original queued count, 3: remaining count, 4: batch count. */
@@ -7737,6 +9665,153 @@ function aitmt_fallback_clear_queue_handler()
     ), false);
 
     wp_safe_redirect(admin_url('admin.php?page=ait-multilingual-translate-scanner'));
+    exit;
+}
+
+function aitmt_fallback_clear_unknown_queue_handler()
+{
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html__('Permission denied.', 'ait-multilingual-translate'));
+    }
+
+    check_admin_referer('aitmt_clear_unknown_queue');
+
+    $confirmed = !empty($_POST['aitmt_confirm_clear_unknown']) && '1' === sanitize_text_field(wp_unslash((string) $_POST['aitmt_confirm_clear_unknown']));
+    if (!$confirmed) {
+        update_option('aitmt_queue_result', array(
+            'ok' => false,
+            'message' => __('Unknown queue items were not cleared because the confirmation checkbox was not selected.', 'ait-multilingual-translate'),
+            'processed' => 0,
+            'created_at' => current_time('mysql'),
+        ), false);
+        wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+        exit;
+    }
+
+    global $wpdb;
+    $deleted = 0;
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' !== $table && aitmt_fallback_translation_table_exists()) {
+        $deleted = (int) $wpdb->query(
+            $wpdb->prepare(
+                "DELETE FROM {$table} WHERE status = %s AND (source_type = %s OR source_type = %s)",
+                'queued',
+                '',
+                'unknown'
+            )
+        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
+    }
+
+    update_option('aitmt_queue_result', array(
+        'ok' => true,
+        'message' => sprintf('Cleared %d unknown queued item(s).', $deleted),
+        'processed' => 0,
+        'created_at' => current_time('mysql'),
+    ), false);
+
+    wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+    exit;
+}
+
+function aitmt_fallback_clear_technical_queue_handler()
+{
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html__('Permission denied.', 'ait-multilingual-translate'));
+    }
+
+    check_admin_referer('aitmt_clear_technical_queue');
+
+    $confirmed = !empty($_POST['aitmt_confirm_clear_technical']) && '1' === sanitize_text_field(wp_unslash((string) $_POST['aitmt_confirm_clear_technical']));
+    if (!$confirmed) {
+        update_option('aitmt_queue_result', array(
+            'ok' => false,
+            'message' => __('Technical queue items were not cleared because the confirmation checkbox was not selected.', 'ait-multilingual-translate'),
+            'processed' => 0,
+            'created_at' => current_time('mysql'),
+        ), false);
+        wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+        exit;
+    }
+
+    global $wpdb;
+    $deleted = 0;
+    $characters = 0;
+    $table = aitmt_fallback_translation_table_sql();
+
+    if ('' !== $table && aitmt_fallback_translation_table_exists()) {
+        $stats = aitmt_fallback_technical_queue_stats();
+        $characters = absint($stats['characters'] ?? 0);
+        $where = aitmt_fallback_technical_queue_where_sql();
+        $args = aitmt_fallback_technical_queue_where_args('queued');
+        $deleted = (int) $wpdb->query(
+            $wpdb->prepare(
+                "DELETE FROM {$table} WHERE {$where}",
+                ...$args
+            )
+        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
+    }
+
+    update_option('aitmt_queue_result', array(
+        'ok' => true,
+        'message' => sprintf('Cleared %1$d technical/non-translatable queued item(s), about %2$d character(s).', $deleted, $characters),
+        'processed' => 0,
+        'created_at' => current_time('mysql'),
+    ), false);
+
+    wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+    exit;
+}
+
+function aitmt_fallback_clear_page_load_queue_handler()
+{
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html__('Permission denied.', 'ait-multilingual-translate'));
+    }
+
+    check_admin_referer('aitmt_clear_page_load_queue');
+
+    $confirmed = !empty($_POST['aitmt_confirm_clear_page_load']) && '1' === sanitize_text_field(wp_unslash((string) $_POST['aitmt_confirm_clear_page_load']));
+    if (!$confirmed) {
+        update_option('aitmt_queue_result', array(
+            'ok' => false,
+            'message' => __('Page-load queue items were not cleared because the confirmation checkbox was not selected.', 'ait-multilingual-translate'),
+            'processed' => 0,
+            'created_at' => current_time('mysql'),
+        ), false);
+        wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
+        exit;
+    }
+
+    global $wpdb;
+    $deleted = 0;
+    $characters = 0;
+    $table = aitmt_fallback_translation_table_sql();
+
+    if ('' !== $table && aitmt_fallback_translation_table_exists()) {
+        $characters = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COALESCE(SUM(CHAR_LENGTH(source_text)), 0) FROM {$table} WHERE status = %s AND source_type = %s",
+                'queued',
+                'page_load'
+            )
+        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
+        $deleted = (int) $wpdb->query(
+            $wpdb->prepare(
+                "DELETE FROM {$table} WHERE status = %s AND source_type = %s",
+                'queued',
+                'page_load'
+            )
+        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
+    }
+
+    update_option('aitmt_queue_result', array(
+        'ok' => true,
+        'message' => sprintf('Cleared %1$d page-load queued item(s), about %2$d queued character(s).', $deleted, absint($characters)),
+        'processed' => 0,
+        'created_at' => current_time('mysql'),
+    ), false);
+
+    wp_safe_redirect(aitmt_fallback_admin_redirect_url_from_post('ait-multilingual-translate-scanner'));
     exit;
 }
 
@@ -7910,6 +9985,7 @@ function aitmt_fallback_settings_page()
     $active_provider = aitmt_fallback_active_provider();
     $api_key = aitmt_fallback_provider_key($active_provider);
     $api_key_source = aitmt_fallback_provider_key_source($active_provider);
+    $cost_safety_issues = aitmt_fallback_cost_safety_issues($options);
     ?>
     <div class="wrap aitmt-admin-page aitmt-mode-<?php echo esc_attr($admin_mode); ?>">
         <div class="aitmt-admin-title is-dashboard">
@@ -7930,8 +10006,31 @@ function aitmt_fallback_settings_page()
                 <p><?php esc_html_e('Settings saved.', 'ait-multilingual-translate'); ?></p>
             </div>
         <?php endif; ?>
+        <?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Safe defaults notice flag is read-only. ?>
+        <?php if (!empty($_GET['aitmt_safe_defaults'])) : ?>
+            <div class="notice notice-success inline">
+                <p><?php esc_html_e('Safe API defaults were applied. Background processing, page-load translation, and auto scan on save are off; small batches and conservative character limits are enabled.', 'ait-multilingual-translate'); ?></p>
+            </div>
+        <?php endif; ?>
 
         <?php aitmt_fallback_public_beta_notice(); ?>
+
+        <?php if (!empty($cost_safety_issues)) : ?>
+            <div class="notice notice-warning inline aitmt-cost-warning">
+                <p><strong><?php esc_html_e('API spending protection needs attention.', 'ait-multilingual-translate'); ?></strong></p>
+                <p><?php esc_html_e('Before translating a large site, configure provider-side budgets/quotas and plugin-side character limits. Translation Memory and duplicate detection reduce usage, but external providers may still charge by characters or tokens.', 'ait-multilingual-translate'); ?></p>
+                <ul>
+                    <?php foreach ($cost_safety_issues as $issue) : ?>
+                        <li><?php echo esc_html($issue); ?></li>
+                    <?php endforeach; ?>
+                </ul>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <?php wp_nonce_field('aitmt_apply_safe_defaults'); ?>
+                    <input type="hidden" name="action" value="aitmt_apply_safe_defaults">
+                    <?php submit_button(__('Apply safe API defaults', 'ait-multilingual-translate'), 'secondary', 'submit', false); ?>
+                </form>
+            </div>
+        <?php endif; ?>
 
         <div class="notice notice-warning inline aitmt-advanced-only">
             <p>
@@ -8038,18 +10137,33 @@ function aitmt_fallback_settings_page()
                             <option value="deepl" <?php selected($options['provider'], 'deepl'); ?>><?php esc_html_e('DeepL', 'ait-multilingual-translate'); ?></option>
                         </select>
                         <p class="description"><?php esc_html_e('The provider used for new queue translations. Already saved manual/published translations are reused and are not sent again.', 'ait-multilingual-translate'); ?></p>
+                        <div class="notice notice-info inline aitmt-memory-first">
+                            <p><?php esc_html_e('Translation Memory first: existing manual, imported, draft, and published translations are reused before any provider call. Duplicate strings are skipped before API requests.', 'ait-multilingual-translate'); ?></p>
+                        </div>
                         <div class="aitmt-provider-cards" aria-label="<?php esc_attr_e('Provider capabilities', 'ait-multilingual-translate'); ?>">
                             <?php foreach (aitmt_fallback_provider_catalog() as $provider_id => $provider_data) : ?>
+                                <?php $pricing = aitmt_fallback_provider_pricing_profile($provider_id); ?>
                                 <div class="aitmt-provider-card is-<?php echo esc_attr($provider_data['status']); ?> <?php echo esc_attr($provider_id === $options['provider'] ? 'is-selected' : ''); ?>">
                                     <div class="aitmt-provider-card-head">
                                         <strong><?php echo esc_html($provider_data['label']); ?></strong>
                                         <span><?php echo 'active' === $provider_data['status'] ? esc_html__('Active', 'ait-multilingual-translate') : esc_html__('Planned', 'ait-multilingual-translate'); ?></span>
                                     </div>
+                                    <?php if ('active' === $provider_data['status']) : ?>
+                                        <span class="aitmt-provider-cost-badge is-<?php echo esc_attr($pricing['badge']); ?>">
+                                            <?php echo esc_html($pricing['badge_text']); ?>
+                                        </span>
+                                        <?php if ('free' === $pricing['badge']) : ?>
+                                            <p class="aitmt-provider-free-note"><?php esc_html_e('Free quota available', 'ait-multilingual-translate'); ?></p>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
                                     <div class="aitmt-provider-badges">
                                         <?php foreach ($provider_data['badges'] as $badge) : ?>
                                             <code><?php echo esc_html($badge); ?></code>
                                         <?php endforeach; ?>
                                     </div>
+                                    <?php if ('active' === $provider_data['status']) : ?>
+                                        <?php aitmt_fallback_render_provider_safety_assistant($provider_id); ?>
+                                    <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -8129,6 +10243,9 @@ function aitmt_fallback_settings_page()
                             <?php esc_html_e('Uses Google Cloud Translation Basic v2. Enable Cloud Translation API in Google Cloud and use an API key with billing/quota configured.', 'ait-multilingual-translate'); ?>
                             <a href="https://cloud.google.com/translate/docs/basic/translating-text" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Google docs', 'ait-multilingual-translate'); ?></a>
                         </p>
+                        <p class="notice notice-warning inline aitmt-inline-warning">
+                            <?php esc_html_e('Google Cloud Translation API is billed by characters. Bulk translation can generate significant costs. Set Google Cloud quotas and use plugin character limits before running Translate All.', 'ait-multilingual-translate'); ?>
+                        </p>
                     </td>
                 </tr>
                 <tr>
@@ -8186,6 +10303,7 @@ function aitmt_fallback_settings_page()
                     <th colspan="2" scope="row">
                         <h3 class="aitmt-section-heading"><?php esc_html_e('AI Cost Optimization', 'ait-multilingual-translate'); ?></h3>
                         <p class="description"><?php esc_html_e('Use cheap models by default, deduplicate strings before provider calls, reuse translation memory, and keep safety limits enabled while testing provider quota.', 'ait-multilingual-translate'); ?></p>
+                        <?php aitmt_fallback_render_cost_estimator_panel($options); ?>
                     </th>
                 </tr>
                 <tr>
@@ -8241,6 +10359,15 @@ function aitmt_fallback_settings_page()
                         <label for="aitmt-estimated-cost-limit"><?php esc_html_e('Estimated cost limit per request', 'ait-multilingual-translate'); ?></label><br>
                         <input id="aitmt-estimated-cost-limit" type="number" min="0" step="0.0001" name="aitmt_options[estimated_cost_limit]" value="<?php echo esc_attr((string) $options['estimated_cost_limit']); ?>">
                         <p class="description"><?php esc_html_e('0 means no estimated-cost stop. Estimates are approximate and provider billing remains authoritative.', 'ait-multilingual-translate'); ?></p>
+                        <label for="aitmt-queue-lock-ttl"><?php esc_html_e('Queue lock TTL', 'ait-multilingual-translate'); ?></label><br>
+                        <input id="aitmt-queue-lock-ttl" type="number" min="60" max="86400" step="60" name="aitmt_options[queue_lock_ttl]" value="<?php echo esc_attr((string) $options['queue_lock_ttl']); ?>">
+                        <p class="description"><?php esc_html_e('Prevents cron, Translate All and manual queue processing from running at the same time. Expired locks are released automatically.', 'ait-multilingual-translate'); ?></p>
+                        <label for="aitmt-processing-ttl"><?php esc_html_e('Processing TTL', 'ait-multilingual-translate'); ?></label><br>
+                        <input id="aitmt-processing-ttl" type="number" min="120" max="86400" step="60" name="aitmt_options[processing_ttl]" value="<?php echo esc_attr((string) $options['processing_ttl']); ?>">
+                        <p class="description"><?php esc_html_e('If a processing row is abandoned for longer than this, it can be returned to the queue or marked failed depending on retry count.', 'ait-multilingual-translate'); ?></p>
+                        <label for="aitmt-retry-limit"><?php esc_html_e('Retry limit', 'ait-multilingual-translate'); ?></label><br>
+                        <input id="aitmt-retry-limit" type="number" min="1" max="10" step="1" name="aitmt_options[retry_limit]" value="<?php echo esc_attr((string) $options['retry_limit']); ?>">
+                        <p class="description"><?php esc_html_e('Failed rows stop retrying after this many attempts and are marked as failed.', 'ait-multilingual-translate'); ?></p>
                     </td>
                 </tr>
                 <tr class="aitmt-advanced-only">
@@ -8253,7 +10380,10 @@ function aitmt_fallback_settings_page()
                         <label><input type="checkbox" name="aitmt_options[translate_on_page_load]" value="1" <?php checked($options['translate_on_page_load'], '1'); ?>> <?php esc_html_e('Translate missing strings during page load (slower, use only for testing)', 'ait-multilingual-translate'); ?></label><br>
                         <label><input type="checkbox" name="aitmt_options[draft_mode]" value="1" <?php checked($options['draft_mode'], '1'); ?>> <?php esc_html_e('Save new AI translations as drafts', 'ait-multilingual-translate'); ?></label><br>
                         <label><input type="checkbox" name="aitmt_options[translate_attributes]" value="1" <?php checked($options['translate_attributes'], '1'); ?>> <?php esc_html_e('Translate alt, title, placeholder, aria-label, and SEO meta attributes', 'ait-multilingual-translate'); ?></label>
-                        <p class="description"><?php esc_html_e('Recommended production mode: frontend output on, queue missing strings on, scan on save on, page-load translation off. Turn background processing on only when your API quota/billing is ready.', 'ait-multilingual-translate'); ?></p>
+                        <p class="description"><?php esc_html_e('Recommended production mode: frontend output on, queue missing strings on, scan on save off during imports, page-load translation off. Turn background processing on only when your API quota/billing is ready.', 'ait-multilingual-translate'); ?></p>
+                        <?php if ('1' === $options['draft_mode'] && '1' === $options['translate_on_page_load']) : ?>
+                            <p class="notice notice-warning inline aitmt-inline-warning"><?php esc_html_e('Warning: draft mode plus page-load translation can create many draft rows while visitors browse. Use queue processing instead for production sites.', 'ait-multilingual-translate'); ?></p>
+                        <?php endif; ?>
                     </td>
                 </tr>
                 <tr class="aitmt-advanced-only">
@@ -8424,6 +10554,14 @@ function aitmt_fallback_settings_page()
             <table class="form-table aitmt-debug-table aitmt-advanced-only" role="presentation">
                 <?php
                 aitmt_fallback_render_debug_value('Queued strings', (string) aitmt_fallback_queued_count(), true);
+            $queue_lock = aitmt_fallback_queue_lock_status();
+            aitmt_fallback_render_debug_value('Queue lock', !empty($queue_lock['active']) ? sprintf('active (%s, %d seconds)', $queue_lock['owner'], $queue_lock['remaining']) : 'inactive', empty($queue_lock['active']));
+            aitmt_fallback_render_debug_value('Queue lock TTL', (string) aitmt_fallback_queue_lock_ttl(), true);
+            aitmt_fallback_render_debug_value('Processing TTL', (string) aitmt_fallback_processing_ttl(), true);
+            aitmt_fallback_render_debug_value('Retry limit', (string) aitmt_fallback_retry_limit(), true);
+            $request_log_summary = aitmt_fallback_provider_request_log_summary();
+            aitmt_fallback_render_debug_value('Logged provider chars today', (string) absint($request_log_summary['today'] ?? 0), true);
+            aitmt_fallback_render_debug_value('Logged provider chars this month', (string) absint($request_log_summary['month'] ?? 0), true);
                 aitmt_fallback_render_debug_value('Saved translations', (string) aitmt_fallback_translation_count(), true);
                 aitmt_fallback_render_debug_value('Batch size', (string) $options['max_segments_per_request'], true);
                 aitmt_fallback_render_debug_value('Auto scan on save', '1' === $options['scan_on_save'] ? 'enabled' : 'disabled', '1' === $options['scan_on_save']);
@@ -8500,6 +10638,14 @@ function aitmt_fallback_settings_page()
                 aitmt_fallback_render_debug_value('Duplicate strings skipped', (string) absint($provider_stats['duplicate_skipped'] ?? 0), true);
                 aitmt_fallback_render_debug_value('Translation table', aitmt_fallback_translation_table_exists() ? aitmt_fallback_translation_table() : 'missing', aitmt_fallback_translation_table_exists());
                 aitmt_fallback_render_debug_value('Queued strings', (string) aitmt_fallback_queued_count(), true);
+            $queue_lock = aitmt_fallback_queue_lock_status();
+            aitmt_fallback_render_debug_value('Queue lock', !empty($queue_lock['active']) ? sprintf('active (%s, %d seconds)', $queue_lock['owner'], $queue_lock['remaining']) : 'inactive', empty($queue_lock['active']));
+            aitmt_fallback_render_debug_value('Queue lock TTL', (string) aitmt_fallback_queue_lock_ttl(), true);
+            aitmt_fallback_render_debug_value('Processing TTL', (string) aitmt_fallback_processing_ttl(), true);
+            aitmt_fallback_render_debug_value('Retry limit', (string) aitmt_fallback_retry_limit(), true);
+            $request_log_summary = aitmt_fallback_provider_request_log_summary();
+            aitmt_fallback_render_debug_value('Logged provider chars today', (string) absint($request_log_summary['today'] ?? 0), true);
+            aitmt_fallback_render_debug_value('Logged provider chars this month', (string) absint($request_log_summary['month'] ?? 0), true);
                 aitmt_fallback_render_debug_value('Saved translations', (string) aitmt_fallback_translation_count(), true);
                 aitmt_fallback_render_debug_value('Last error', $last_error ? $last_error : 'none', !$last_error);
                 ?>

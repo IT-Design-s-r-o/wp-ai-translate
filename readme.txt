@@ -4,7 +4,7 @@ Donate link: https://wp-ai.itdesign.biz/support-development/
 Tags: translation, ai, multilingual, ecommerce, localization
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 0.3.34
+Stable tag: 0.3.39
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -131,6 +131,50 @@ Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AI
 
 == Changelog ==
 
+= 0.3.39 =
+
+* Added safe-by-default provider pricing notices, setup assistants, quota/budget guidance, and API cost estimator UI.
+* Changed new-install defaults to conservative plugin-side character limits, smaller batches, and disabled background/page-load translation behavior.
+* Improved target-language search so language codes such as `ru` match the correct language.
+* Added free-quota recommendations and provider documentation shortcuts inside the provider configuration UI.
+* Improved onboarding and setup wizard messaging for safer provider setup, staging-first testing, and small-batch translation.
+* Improved frontend translation/editor guidance around saved translations, cache hits, and provider-assisted translation.
+* Improved scanner, translation matrix, and documentation messaging around queue safety, cleanup, and cost-conscious workflows.
+* Improved performance guidance by emphasizing Translation Memory, deduplication, conservative batches, and disabled expensive automation defaults for new installs.
+
+= 0.3.38 =
+
+* Clarified queue source reporting by separating queued characters from historical total characters.
+* Added a guarded page-load queue cleanup action for sites where page-load collection was previously enabled.
+* Added a production warning when page-load collection is enabled.
+
+= 0.3.37 =
+
+* Added a guarded cleanup action for technical/non-translatable queued rows such as data URIs, base64 payloads, URLs, hashes, IDs, JSON/settings data, asset paths, and code fragments.
+* Added skipped-string diagnostics with top rejection reasons and technical samples.
+* Blocked Translate All when queued rows contain unknown or technical/non-translatable items.
+* Improved Translate All estimates with blocked technical rows/characters separated from billable unique source strings and target-language jobs.
+* Added unsafe page-load guards for customizer, Elementor preview, WooCommerce cart/checkout/add-to-cart/remove-item, filter, sort, and preview requests.
+* Prevented source_type=unknown rows from being created when source metadata cannot be determined.
+
+= 0.3.36 =
+
+* Blocked unsafe `source_type=unknown` queued rows from provider processing.
+* Added a Queue Debug Report with top source types, object IDs, field keys, target-language counts, duplicate hashes, and longest queued strings.
+* Added a guarded cleanup action for queued rows with missing/unknown source metadata.
+* Improved Translate All estimates to separate total queued rows, unique source strings, target-language jobs, billable characters, and per-language character totals.
+* Tightened scanner guards for technical strings, JSON/settings data, classes, URLs, hashes, short values, and oversized strings.
+
+= 0.3.35 =
+
+* Added queue lock and processing status safeguards for translation batches.
+* Added retry limits and failed status for problematic queued translations.
+* Added Translate All cost estimate and explicit confirmation before bulk processing.
+* Added provider usage logging and source reporting for queued translations.
+* Changed new-install defaults so page-load translation, background processing, and scan-on-save stay disabled until explicitly enabled.
+* Narrowed Elementor scanning to visible human-readable fields.
+* Added Google Cloud Translation API billing warning and safer local quota defaults.
+
 = 0.3.34 =
 
 * Updated DeepL Terms and Privacy Policy URLs in readme.txt for WordPress.org review.
@@ -241,6 +285,25 @@ Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AI
 * Improved menu language switcher behavior for current-language switcher items.
 
 == Upgrade Notice ==
+
+= 0.3.39 =
+Adds safer API defaults and provider pricing guidance to help prevent unexpected translation costs.
+
+= 0.3.38 =
+
+Clarifies queue source reporting and adds a guarded page-load queue cleanup action for sites where page-load collection was previously enabled.
+
+= 0.3.37 =
+
+Adds queue safety guards and cleanup tools to prevent technical strings or unknown source rows from being sent to translation providers.
+
+= 0.3.36 =
+
+Blocks unknown queued rows from provider processing and adds diagnostics/cleanup for inflated queues. Open Scanner > Queue Debug Report before running Translate All on production.
+
+= 0.3.35 =
+
+Adds queue locks, retry limits, Translate All confirmation, usage logging, and safer new-install defaults to reduce unexpected provider usage. Review local quota settings before bulk translation.
 
 = 0.3.34 =
 
