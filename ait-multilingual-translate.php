@@ -3,7 +3,7 @@
  * Plugin Name: AIT Multilingual Translate
  * Description: AI-powered multilingual translation plugin compatible with WooCommerce and Elementor, with SEO-friendly URLs and frontend editing support.
  * Plugin URI: https://wp-ai.itdesign.biz
- * Version: 0.3.39
+ * Version: 0.3.40
  * Author: sotter IT Design
  * Author URI: https://wp-ai.itdesign.biz
  * Text Domain: ait-multilingual-translate
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AITMT_VERSION', '0.3.39');
+define('AITMT_VERSION', '0.3.40');
 define('AITMT_PLUGIN_FILE', __FILE__);
 define('AITMT_PUBLIC_NAME', 'AIT Multilingual Translate');
 define('AITMT_PUBLIC_SLUG', 'ait-multilingual-translate');
@@ -29,6 +29,9 @@ if (!defined('AITMT_EDITION')) {
 
 define('AITMT_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('AITMT_PLUGIN_URL', plugin_dir_url(__FILE__));
+
+require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-runtime-maintenance.php';
+AITMT_Runtime_Maintenance::bootstrap();
 
 if (!defined('AITMT_USE_LEGACY_FULL_ENGINE') || !AITMT_USE_LEGACY_FULL_ENGINE) {
     register_activation_hook(__FILE__, 'aitmt_fallback_activate');
@@ -641,6 +644,7 @@ function aitmt_fallback_register_rewrites()
 function aitmt_fallback_activate()
 {
     aitmt_fallback_maybe_create_translation_table();
+    AITMT_Runtime_Maintenance::activate();
     aitmt_fallback_register_rewrites();
     flush_rewrite_rules(false);
     update_option('aitmt_rewrite_version', AITMT_VERSION, false);
@@ -653,6 +657,7 @@ function aitmt_fallback_activate()
 function aitmt_fallback_deactivate()
 {
     wp_clear_scheduled_hook('aitmt_fallback_process_queue_event');
+    AITMT_Runtime_Maintenance::deactivate();
     flush_rewrite_rules(false);
 }
 
@@ -1587,6 +1592,20 @@ function aitmt_fallback_sanitize($input)
     $translation_mode = array_key_exists($translation_mode, aitmt_fallback_translation_mode_options()) ? $translation_mode : 'neutral';
     $custom_instruction = empty($input['custom_translation_instruction']) ? '' : sanitize_textarea_field((string) $input['custom_translation_instruction']);
     $custom_instruction = function_exists('mb_substr') ? mb_substr($custom_instruction, 0, 500, 'UTF-8') : substr($custom_instruction, 0, 500);
+    $runtime_ttl_days = isset($input['runtime_cache_ttl_days']) ? absint($input['runtime_cache_ttl_days']) : 30;
+    $runtime_ttl_days = min(365, max(1, $runtime_ttl_days));
+    $runtime_max_rows = isset($input['runtime_max_rows_per_language']) ? absint($input['runtime_max_rows_per_language']) : 5000;
+    $runtime_max_rows = min(100000, max(100, $runtime_max_rows));
+    $runtime_min_length = isset($input['runtime_min_text_length']) ? absint($input['runtime_min_text_length']) : 3;
+    $runtime_min_length = min(100, max(2, $runtime_min_length));
+    $runtime_max_length = isset($input['runtime_max_text_length']) ? absint($input['runtime_max_text_length']) : 800;
+    $runtime_max_length = min(5000, max(100, $runtime_max_length));
+    $runtime_excluded_paths = empty($input['runtime_excluded_paths']) ? '' : sanitize_textarea_field((string) $input['runtime_excluded_paths']);
+    $runtime_excluded_paths = function_exists('mb_substr') ? mb_substr($runtime_excluded_paths, 0, 4000, 'UTF-8') : substr($runtime_excluded_paths, 0, 4000);
+    $runtime_excluded_selectors = empty($input['runtime_excluded_selectors']) ? '' : sanitize_textarea_field((string) $input['runtime_excluded_selectors']);
+    $runtime_excluded_selectors = function_exists('mb_substr') ? mb_substr($runtime_excluded_selectors, 0, 2000, 'UTF-8') : substr($runtime_excluded_selectors, 0, 2000);
+    $runtime_excluded_source_types = empty($input['runtime_excluded_source_types']) ? '' : sanitize_textarea_field((string) $input['runtime_excluded_source_types']);
+    $runtime_excluded_source_types = function_exists('mb_substr') ? mb_substr($runtime_excluded_source_types, 0, 1000, 'UTF-8') : substr($runtime_excluded_source_types, 0, 1000);
 
     return array(
         'source_language' => $source_language,
@@ -1615,6 +1634,17 @@ function aitmt_fallback_sanitize($input)
         'auto_translate' => empty($input['auto_translate']) ? '0' : '1',
         'translate_on_page_load' => empty($input['translate_on_page_load']) ? '0' : '1',
         'queue_missing' => empty($input['queue_missing']) ? '0' : '1',
+        'runtime_page_translation' => empty($input['runtime_page_translation']) ? '0' : '1',
+        'runtime_db_storage' => empty($input['runtime_db_storage']) ? '0' : '1',
+        'runtime_auto_cleanup' => empty($input['runtime_auto_cleanup']) ? '0' : '1',
+        'runtime_cache_ttl_days' => $runtime_ttl_days,
+        'runtime_max_rows_per_language' => $runtime_max_rows,
+        'runtime_min_text_length' => $runtime_min_length,
+        'runtime_max_text_length' => $runtime_max_length,
+        'runtime_excluded_paths' => $runtime_excluded_paths,
+        'runtime_excluded_selectors' => $runtime_excluded_selectors,
+        'runtime_excluded_source_types' => $runtime_excluded_source_types,
+        'runtime_translate_woocommerce_private' => empty($input['runtime_translate_woocommerce_private']) ? '0' : '1',
         'scan_on_save' => empty($input['scan_on_save']) ? '0' : '1',
         'cron_enabled' => empty($input['cron_enabled']) ? '0' : '1',
         'draft_mode' => empty($input['draft_mode']) ? '0' : '1',
@@ -1775,6 +1805,17 @@ function aitmt_fallback_default_options()
         'auto_translate' => '1',
         'translate_on_page_load' => '0',
         'queue_missing' => '0',
+        'runtime_page_translation' => '0',
+        'runtime_db_storage' => '0',
+        'runtime_auto_cleanup' => '0',
+        'runtime_cache_ttl_days' => 30,
+        'runtime_max_rows_per_language' => 5000,
+        'runtime_min_text_length' => 3,
+        'runtime_max_text_length' => 800,
+        'runtime_excluded_paths' => "/wp-json/\n/feed/",
+        'runtime_excluded_selectors' => '.notranslate, [translate="no"], [data-aitmt-no-translate]',
+        'runtime_excluded_source_types' => '',
+        'runtime_translate_woocommerce_private' => '0',
         'scan_on_save' => '0',
         'cron_enabled' => '0',
         'draft_mode' => '0',
@@ -1807,6 +1848,9 @@ function aitmt_fallback_safe_api_defaults()
         'estimated_cost_limit' => 0.02,
         'max_segments_per_request' => 5,
         'queue_missing' => '0',
+        'runtime_page_translation' => '0',
+        'runtime_db_storage' => '0',
+        'runtime_auto_cleanup' => '0',
         'scan_on_save' => '0',
         'cron_enabled' => '0',
         'translate_on_page_load' => '0',
@@ -4371,6 +4415,14 @@ function aitmt_fallback_should_translate_request()
         return false;
     }
 
+    if (
+        is_user_logged_in()
+        && current_user_can('edit_posts')
+        && !aitmt_fallback_frontend_editor_enabled()
+    ) {
+        return false;
+    }
+
     if (aitmt_fallback_is_unsafe_page_load_request()) {
         return false;
     }
@@ -4388,15 +4440,20 @@ function aitmt_fallback_is_unsafe_page_load_request()
         return true;
     }
 
+    $request_method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper(sanitize_text_field(wp_unslash((string) $_SERVER['REQUEST_METHOD']))) : 'GET';
+    if (!in_array($request_method, array('GET', 'HEAD'), true)) {
+        return true;
+    }
+
     if (function_exists('is_customize_preview') && is_customize_preview()) {
         return true;
     }
 
-    if (function_exists('is_cart') && is_cart()) {
-        return true;
-    }
-
-    if (function_exists('is_checkout') && is_checkout()) {
+    $options = aitmt_fallback_options();
+    if (
+        aitmt_fallback_is_woocommerce_private_request()
+        && '1' !== (string) ($options['runtime_translate_woocommerce_private'] ?? '0')
+    ) {
         return true;
     }
 
@@ -4413,26 +4470,89 @@ function aitmt_fallback_is_unsafe_page_load_request()
         'preview=true',
         'preview_id=',
         'preview_nonce=',
+        'nonce=',
+        '_wpnonce=',
+        'security=',
         'add-to-cart=',
         'remove_item=',
         'removed_item=',
         'wc-ajax=',
+        'rest_route=',
+        'doing_wp_cron=',
         'orderby=',
         'filter_',
         'min_price=',
         'max_price=',
         'rating_filter=',
-        '/cart',
-        '/checkout',
+        '/wp-json',
+        '/feed',
+        '/sitemap',
+        'sitemap.xml',
+        '.xml',
+        '/xmlrpc.php',
+        '/wp-login.php',
     );
 
     foreach ($blocked_needles as $needle) {
         if (false !== strpos($uri, $needle)) {
+            AITMT_Runtime_Maintenance::increment_counter('unsafe_request_skipped');
+            return true;
+        }
+    }
+
+    $excluded_paths = preg_split('/\r\n|\r|\n/', (string) ($options['runtime_excluded_paths'] ?? ''));
+    $request_path = strtolower((string) wp_parse_url($request_uri, PHP_URL_PATH));
+    foreach ((array) $excluded_paths as $excluded_path) {
+        $excluded_path = strtolower(trim((string) $excluded_path));
+        if ('' !== $excluded_path && false !== strpos($request_path, $excluded_path)) {
+            AITMT_Runtime_Maintenance::increment_counter('excluded_path_skipped');
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * Identify WooCommerce pages that can expose cart, order, or account data.
+ */
+function aitmt_fallback_is_woocommerce_private_request()
+{
+    if (
+        (function_exists('is_cart') && is_cart())
+        || (function_exists('is_checkout') && is_checkout())
+        || (function_exists('is_account_page') && is_account_page())
+    ) {
+        return true;
+    }
+
+    if (function_exists('is_wc_endpoint_url')) {
+        foreach (array(
+            'order-pay',
+            'order-received',
+            'view-order',
+            'downloads',
+            'edit-account',
+            'edit-address',
+            'payment-methods',
+            'lost-password',
+            'customer-logout',
+        ) as $endpoint) {
+            if (is_wc_endpoint_url($endpoint)) {
+                return true;
+            }
+        }
+    }
+
+    $request_uri = isset($_SERVER['REQUEST_URI']) ? strtolower(sanitize_text_field(wp_unslash((string) $_SERVER['REQUEST_URI']))) : '';
+
+    return false !== strpos($request_uri, '/cart')
+        || false !== strpos($request_uri, '/checkout')
+        || false !== strpos($request_uri, '/my-account')
+        || false !== strpos($request_uri, 'wc-ajax=')
+        || false !== strpos($request_uri, 'add-to-cart=')
+        || false !== strpos($request_uri, 'remove_item=')
+        || false !== strpos($request_uri, 'removed_item=');
 }
 
 function aitmt_fallback_translate_html($html)
@@ -4752,9 +4872,9 @@ function aitmt_fallback_collect_translation_nodes($node, &$text_nodes, &$attribu
 {
     if ($node instanceof DOMElement) {
         $tag = strtolower($node->tagName);
-        $skip_tags = array('script', 'style', 'noscript', 'code', 'pre', 'textarea', 'svg', 'canvas', 'iframe', 'object');
+        $skip_tags = array('script', 'style', 'noscript', 'code', 'pre', 'textarea', 'svg', 'canvas', 'iframe', 'object', 'template');
 
-        if (in_array($tag, $skip_tags, true)) {
+        if (in_array($tag, $skip_tags, true) || aitmt_fallback_runtime_node_excluded($node)) {
             return;
         }
 
@@ -4806,18 +4926,6 @@ function aitmt_fallback_collect_translation_nodes($node, &$text_nodes, &$attribu
 function aitmt_fallback_collect_translation_attributes($node, &$attribute_nodes)
 {
     $attributes = array('alt', 'title', 'placeholder', 'aria-label');
-    $tag = strtolower($node->tagName);
-
-    if ('input' === $tag || 'button' === $tag) {
-        $attributes[] = 'value';
-    }
-
-    if ('meta' === $tag && $node->hasAttribute('content')) {
-        $name = strtolower($node->getAttribute('name') ? $node->getAttribute('name') : $node->getAttribute('property'));
-        if (in_array($name, array('description', 'og:title', 'og:description', 'twitter:title', 'twitter:description'), true)) {
-            $attributes[] = 'content';
-        }
-    }
 
     foreach (array_unique($attributes) as $attribute) {
         if (!$node->hasAttribute($attribute)) {
@@ -4838,13 +4946,127 @@ function aitmt_fallback_collect_translation_attributes($node, &$attribute_nodes)
     }
 }
 
+function aitmt_fallback_runtime_node_excluded($node)
+{
+    if (!$node instanceof DOMElement) {
+        return false;
+    }
+
+    $options = aitmt_fallback_options();
+    $configured = preg_split('/\r\n|\r|\n|,/', (string) ($options['runtime_excluded_selectors'] ?? ''));
+    $excluded_classes = array(
+        'screen-reader-text',
+        'elementor-screen-only',
+        'woocommerce-notices-wrapper',
+        'woocommerce-message',
+        'woocommerce-error',
+        'woocommerce-info',
+        'cart_totals',
+        'mini_cart_item',
+        'widget_shopping_cart',
+    );
+
+    $current = $node;
+    while ($current instanceof DOMElement) {
+        $tag = strtolower($current->tagName);
+        $id = (string) $current->getAttribute('id');
+        $class = ' ' . preg_replace('/\s+/', ' ', (string) $current->getAttribute('class')) . ' ';
+        $style = strtolower((string) $current->getAttribute('style'));
+
+        if (
+            $current->hasAttribute('hidden')
+            || $current->hasAttribute('inert')
+            || ('true' === strtolower((string) $current->getAttribute('aria-hidden')))
+            || ('input' === $tag && 'hidden' === strtolower((string) $current->getAttribute('type')))
+            || false !== strpos($style, 'display:none')
+            || false !== strpos($style, 'display: none')
+            || false !== strpos($style, 'visibility:hidden')
+            || false !== strpos($style, 'visibility: hidden')
+        ) {
+            AITMT_Runtime_Maintenance::increment_counter('hidden_node_skipped');
+            return true;
+        }
+
+        foreach ($excluded_classes as $excluded_class) {
+            if (false !== strpos($class, ' ' . $excluded_class . ' ')) {
+                AITMT_Runtime_Maintenance::increment_counter('dynamic_node_skipped');
+                return true;
+            }
+        }
+
+        foreach ((array) $configured as $selector) {
+            $selector = trim((string) $selector);
+            if ('' === $selector) {
+                continue;
+            }
+            if ('.' === substr($selector, 0, 1) && false !== strpos($class, ' ' . substr($selector, 1) . ' ')) {
+                return true;
+            }
+            if ('#' === substr($selector, 0, 1) && $id === substr($selector, 1)) {
+                return true;
+            }
+            if (preg_match('/^\[([a-z0-9_-]+)\]$/i', $selector, $matches) && $current->hasAttribute($matches[1])) {
+                return true;
+            }
+            if (preg_match('/^[a-z][a-z0-9_-]*$/i', $selector) && $tag === strtolower($selector)) {
+                return true;
+            }
+        }
+
+        $current = $current->parentNode;
+    }
+
+    return false;
+}
+
+function aitmt_fallback_runtime_lock_segments($segments, $source_language, $target_language)
+{
+    $locked = array();
+    $tokens = array();
+    $ttl = max(30, min(300, aitmt_fallback_queue_lock_ttl()));
+
+    foreach ($segments as $hash => $text) {
+        $token = 'aitmt_runtime_lock_' . md5($hash . '|' . $source_language . '|' . $target_language . '|html');
+        $created_at = (int) get_option($token, 0);
+        if ($created_at > 0 && (time() - $created_at) > $ttl) {
+            delete_option($token);
+        }
+
+        if (add_option($token, time(), '', false)) {
+            $locked[$hash] = $text;
+            $tokens[] = $token;
+        } else {
+            AITMT_Runtime_Maintenance::increment_counter('runtime_lock_skipped');
+        }
+    }
+
+    return array($locked, $tokens);
+}
+
+function aitmt_fallback_runtime_unlock_segments($tokens)
+{
+    foreach ((array) $tokens as $token) {
+        delete_option(sanitize_key((string) $token));
+    }
+}
+
+function aitmt_fallback_runtime_content_signature($segments, $target_language)
+{
+    $request_uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash((string) $_SERVER['REQUEST_URI'])) : '';
+    $path = (string) wp_parse_url($request_uri, PHP_URL_PATH);
+    $hashes = array_keys((array) $segments);
+    sort($hashes, SORT_STRING);
+
+    return 'aitmt_runtime_seen_' . md5($path . '|' . $target_language . '|' . implode('|', $hashes));
+}
+
 function aitmt_fallback_translate_segments($segments, $source_language, $target_language)
 {
     $clean_segments = array();
-    foreach ($segments as $hash => $text) {
+    foreach ($segments as $text) {
         $text = aitmt_fallback_normalize_text((string) $text);
         if (aitmt_fallback_is_translatable_text($text, true, array('source_type' => 'page_load', 'field_key' => 'segment'))) {
-            $clean_segments[$hash] = $text;
+            $clean_segments[aitmt_fallback_translation_hash($text)] = $text;
         }
     }
 
@@ -4863,28 +5085,72 @@ function aitmt_fallback_translate_segments($segments, $source_language, $target_
     }
 
     $options = aitmt_fallback_options();
+    $private_woocommerce_request = aitmt_fallback_is_woocommerce_private_request();
     $limit = isset($options['max_segments_per_request']) ? absint($options['max_segments_per_request']) : 40;
     $missing = array_slice($missing, 0, max(1, min(100, $limit)), true);
 
-    if ('1' === $options['queue_missing'] && !aitmt_fallback_is_unsafe_page_load_request()) {
-        aitmt_fallback_enqueue_translation_batch($missing, $source_language, $target_language, 'page_load');
+    if (
+        '1' === $options['queue_missing']
+        && '1' === (string) ($options['runtime_db_storage'] ?? '0')
+        && !$private_woocommerce_request
+        && !aitmt_fallback_is_unsafe_page_load_request()
+    ) {
+        $signature = aitmt_fallback_runtime_content_signature($missing, $target_language);
+        if (false === get_transient($signature)) {
+            aitmt_fallback_enqueue_translation_batch($missing, $source_language, $target_language, 'page_load');
+            set_transient($signature, 1, 15 * MINUTE_IN_SECONDS);
+        } else {
+            AITMT_Runtime_Maintenance::increment_counter('unchanged_page_skipped');
+        }
     }
 
-    if ('1' !== $options['translate_on_page_load']) {
+    if (
+        '1' !== $options['translate_on_page_load']
+        || '1' !== (string) ($options['runtime_page_translation'] ?? '0')
+        || '1' !== (string) ($options['runtime_db_storage'] ?? '0')
+        || $private_woocommerce_request
+    ) {
         return $existing;
     }
 
-    $translated = aitmt_fallback_translate_with_provider($missing, $source_language, $target_language, array('source_type' => 'page_load', 'batch_id' => aitmt_fallback_queue_batch_id('page')));
+    list($locked_missing, $lock_tokens) = aitmt_fallback_runtime_lock_segments($missing, $source_language, $target_language);
+    if (empty($locked_missing)) {
+        return $existing;
+    }
 
-    if (!is_wp_error($translated) && is_array($translated)) {
-        $status = '1' === $options['draft_mode'] ? 'draft' : 'published';
-        aitmt_fallback_save_translation_batch($missing, $translated, $source_language, $target_language, $status);
-
-        if ('draft' !== $status || current_user_can('manage_options')) {
-            $existing = array_merge($existing, $translated);
+    try {
+        $after_lock = aitmt_fallback_get_existing_translations($locked_missing, $source_language, $target_language);
+        if (!empty($after_lock)) {
+            $existing = array_merge($existing, $after_lock);
+            $locked_missing = array_diff_key($locked_missing, $after_lock);
         }
-    } elseif (is_wp_error($translated)) {
-        aitmt_fallback_log($translated->get_error_message());
+
+        if (empty($locked_missing)) {
+            return $existing;
+        }
+
+        $translated = aitmt_fallback_translate_with_provider(
+            $locked_missing,
+            $source_language,
+            $target_language,
+            array(
+                'source_type' => 'page_load',
+                'batch_id' => aitmt_fallback_queue_batch_id('page'),
+            )
+        );
+
+        if (!is_wp_error($translated) && is_array($translated)) {
+            $status = '1' === $options['draft_mode'] ? 'draft' : 'published';
+            aitmt_fallback_save_translation_batch($locked_missing, $translated, $source_language, $target_language, $status, 'page_load');
+
+            if ('draft' !== $status || current_user_can('manage_options')) {
+                $existing = array_merge($existing, $translated);
+            }
+        } elseif (is_wp_error($translated)) {
+            aitmt_fallback_log($translated->get_error_message());
+        }
+    } finally {
+        aitmt_fallback_runtime_unlock_segments($lock_tokens);
     }
 
     return $existing;
@@ -5454,7 +5720,7 @@ function aitmt_fallback_maybe_create_translation_table()
         last_attempt_at datetime DEFAULT NULL,
         failed_reason text NOT NULL,
         batch_id varchar(64) NOT NULL DEFAULT '',
-        source_type varchar(80) NOT NULL DEFAULT '',
+        source_type varchar(80) NOT NULL DEFAULT 'string',
         object_id bigint(20) unsigned NOT NULL DEFAULT 0,
         field_key varchar(120) NOT NULL DEFAULT '',
         created_at datetime NOT NULL,
@@ -5487,6 +5753,12 @@ function aitmt_fallback_get_existing_translations($segments, $source_language, $
     aitmt_fallback_maybe_create_translation_table();
 
     $hashes = array_keys($segments);
+    foreach ($segments as $source_text) {
+        $legacy_hash = aitmt_fallback_legacy_translation_hash($source_text);
+        if (!in_array($legacy_hash, $hashes, true)) {
+            $hashes[] = $legacy_hash;
+        }
+    }
     $placeholders = implode(',', array_fill(0, count($hashes), '%s'));
     $args = array_merge($hashes, array($source_language, $target_language, 'html'));
     $table = aitmt_fallback_translation_table_sql();
@@ -5496,7 +5768,7 @@ function aitmt_fallback_get_existing_translations($segments, $source_language, $
 
     // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic IN placeholders and table name are controlled above; all values are prepared.
     $prepared = $wpdb->prepare(
-        "SELECT source_hash, translated_text FROM {$table} WHERE source_hash IN ({$placeholders}) AND source_language = %s AND target_language = %s AND context = %s AND status IN ('published', 'manual', 'import', 'draft')",
+        "SELECT id, source_hash, source_text, translated_text, target_language, context, source_type FROM {$table} WHERE source_hash IN ({$placeholders}) AND source_language = %s AND target_language = %s AND context = %s AND status IN ('published', 'manual', 'import', 'draft')",
         ...$args
     );
     // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
@@ -5504,27 +5776,44 @@ function aitmt_fallback_get_existing_translations($segments, $source_language, $
     $map = array();
 
     foreach ((array) $rows as $row) {
-        $map[$row['source_hash']] = $row['translated_text'];
+        $current_hash = aitmt_fallback_translation_hash((string) ($row['source_text'] ?? ''));
+        if (isset($segments[$current_hash])) {
+            $map[$current_hash] = (string) $row['translated_text'];
+        } elseif (isset($segments[$row['source_hash']])) {
+            $map[$row['source_hash']] = (string) $row['translated_text'];
+        }
+
+        if (in_array((string) ($row['source_type'] ?? ''), array('page_load', 'legacy_runtime'), true)) {
+            AITMT_Runtime_Maintenance::record_usage($row);
+        }
     }
 
     return $map;
 }
 
-function aitmt_fallback_save_translation_batch($source_segments, $translated_segments, $source_language, $target_language, $status)
+function aitmt_fallback_save_translation_batch($source_segments, $translated_segments, $source_language, $target_language, $status, $source_type = 'string', $object_id = 0, $field_key = '')
 {
     foreach ($translated_segments as $hash => $translation) {
         if (!isset($source_segments[$hash])) {
             continue;
         }
 
-        aitmt_fallback_save_translation($source_segments[$hash], (string) $translation, $source_language, $target_language, $status);
+        aitmt_fallback_save_translation(
+            $source_segments[$hash],
+            (string) $translation,
+            $source_language,
+            $target_language,
+            $status,
+            $source_type,
+            $object_id,
+            $field_key
+        );
     }
 }
 
-function aitmt_fallback_save_translation($source_text, $translated_text, $source_language, $target_language, $status, $source_type = 'manual')
+function aitmt_fallback_save_translation($source_text, $translated_text, $source_language, $target_language, $status, $source_type = 'manual', $object_id = 0, $field_key = '')
 {
     global $wpdb;
-    $options = aitmt_fallback_options();
 
     aitmt_fallback_maybe_create_translation_table();
 
@@ -5535,24 +5824,66 @@ function aitmt_fallback_save_translation($source_text, $translated_text, $source
         return false;
     }
 
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' === $table) {
+        return false;
+    }
+
+    $source_type = aitmt_fallback_normalize_source_type($source_type);
+    if ('' === $source_type) {
+        return false;
+    }
+
+    $status = sanitize_key($status);
+    if (!in_array($status, array('queued', 'processing', 'published', 'draft', 'manual', 'import', 'failed'), true)) {
+        $status = 'draft';
+    }
+
     $now = current_time('mysql');
-    $result = $wpdb->replace(
-        aitmt_fallback_translation_table(),
-        array(
-            'source_hash' => aitmt_fallback_translation_hash($source_text),
-            'source_language' => aitmt_fallback_normalize_language($source_language),
-            'target_language' => aitmt_fallback_normalize_language($target_language),
-            'context' => 'html',
-            'source_text' => $source_text,
-            'translated_text' => $translated_text,
-            'status' => sanitize_key($status),
-            'provider' => aitmt_fallback_active_provider(),
-            'source_type' => aitmt_fallback_normalize_source_type($source_type) ?: 'manual',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ),
-        array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s')
+    $query = $wpdb->prepare(
+        "INSERT INTO {$table}
+            (source_hash, source_language, target_language, context, source_text, translated_text, status, provider, source_type, object_id, field_key, created_at, updated_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %d, %s, %s, %s)
+        ON DUPLICATE KEY UPDATE
+            translated_text = CASE
+                WHEN VALUES(status) IN ('manual', 'import') THEN VALUES(translated_text)
+                WHEN status IN ('published', 'manual', 'import', 'draft') AND translated_text <> '' THEN translated_text
+                ELSE VALUES(translated_text)
+            END,
+            status = CASE
+                WHEN VALUES(status) IN ('manual', 'import') THEN VALUES(status)
+                WHEN status IN ('published', 'manual', 'import', 'draft') AND translated_text <> '' THEN status
+                ELSE VALUES(status)
+            END,
+            provider = CASE
+                WHEN VALUES(status) IN ('manual', 'import') THEN VALUES(provider)
+                WHEN status IN ('published', 'manual', 'import', 'draft') AND translated_text <> '' THEN provider
+                ELSE VALUES(provider)
+            END,
+            source_type = CASE
+                WHEN source_type = '' OR source_type = 'unknown' THEN VALUES(source_type)
+                ELSE source_type
+            END,
+            object_id = CASE WHEN object_id = 0 THEN VALUES(object_id) ELSE object_id END,
+            field_key = CASE WHEN field_key = '' THEN VALUES(field_key) ELSE field_key END,
+            updated_at = VALUES(updated_at)",
+        aitmt_fallback_translation_hash($source_text),
+        aitmt_fallback_normalize_language($source_language),
+        aitmt_fallback_normalize_language($target_language),
+        'html',
+        $source_text,
+        $translated_text,
+        $status,
+        aitmt_fallback_active_provider(),
+        $source_type,
+        absint($object_id),
+        aitmt_fallback_normalize_field_key($field_key),
+        $now,
+        $now
     );
+
+    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Query and values are prepared above; the table name is validated.
+    $result = $wpdb->query($query);
 
     return false !== $result;
 }
@@ -5589,48 +5920,75 @@ function aitmt_fallback_enqueue_translation($source_text, $source_language, $tar
         return false;
     }
 
+    if ('page_load' === $source_type) {
+        $options = aitmt_fallback_options();
+        if ('1' !== (string) ($options['runtime_db_storage'] ?? '0')) {
+            AITMT_Runtime_Maintenance::increment_counter('runtime_storage_disabled');
+            return false;
+        }
+        if (!AITMT_Runtime_Maintenance::runtime_capacity_available($target_language)) {
+            AITMT_Runtime_Maintenance::increment_counter('runtime_capacity_reached');
+            return false;
+        }
+    }
+
     $now = current_time('mysql');
     $table = aitmt_fallback_translation_table_sql();
     if ('' === $table) {
         return false;
     }
-    $hash = aitmt_fallback_translation_hash($source_text);
-
-    $existing = $wpdb->get_var( // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated by aitmt_fallback_translation_table_sql(); values are prepared below.
-        $wpdb->prepare(
-            "SELECT id FROM {$table} WHERE source_hash = %s AND source_language = %s AND target_language = %s AND context = %s LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is controlled by aitmt_fallback_translation_table_sql().
-            $hash,
-            aitmt_fallback_normalize_language($source_language),
-            aitmt_fallback_normalize_language($target_language),
-            'html'
-        )
-    );
-
-    if ($existing) {
-        return false;
-    }
-
-    $result = $wpdb->insert(
-        $table,
-        array(
-            'source_hash' => $hash,
-            'source_language' => aitmt_fallback_normalize_language($source_language),
-            'target_language' => aitmt_fallback_normalize_language($target_language),
-            'context' => 'html',
-            'source_text' => $source_text,
-            'translated_text' => '',
-            'status' => 'queued',
-            'provider' => aitmt_fallback_active_provider(),
+    if (aitmt_fallback_source_type_is_excluded($source_type)) {
+        aitmt_fallback_record_rejected_string('excluded_source_type', $source_text, array(
             'source_type' => $source_type,
             'object_id' => absint($object_id),
-            'field_key' => aitmt_fallback_normalize_field_key($field_key),
-            'created_at' => $now,
-            'updated_at' => $now,
-        ),
-        array('%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s')
-    );
+            'field_key' => $field_key,
+        ));
+        return false;
+    }
+    $hash = aitmt_fallback_translation_hash($source_text);
 
-    return false !== $result;
+    $legacy_hash = aitmt_fallback_legacy_translation_hash($source_text);
+    if ($legacy_hash !== $hash) {
+        $legacy_id = $wpdb->get_var( // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated and values are prepared.
+            $wpdb->prepare(
+                "SELECT id FROM {$table} WHERE source_hash = %s AND source_language = %s AND target_language = %s AND context = %s LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Controlled table name.
+                $legacy_hash,
+                aitmt_fallback_normalize_language($source_language),
+                aitmt_fallback_normalize_language($target_language),
+                'html'
+            )
+        );
+        if ($legacy_id) {
+            return false;
+        }
+    }
+
+    $query = $wpdb->prepare(
+        "INSERT IGNORE INTO {$table}
+            (source_hash, source_language, target_language, context, source_text, translated_text, status, provider, source_type, object_id, field_key, created_at, updated_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %d, %s, %s, %s)",
+        $hash,
+        aitmt_fallback_normalize_language($source_language),
+        aitmt_fallback_normalize_language($target_language),
+        'html',
+        $source_text,
+        '',
+        'queued',
+        aitmt_fallback_active_provider(),
+        $source_type,
+        absint($object_id),
+        aitmt_fallback_normalize_field_key($field_key),
+        $now,
+        $now
+    );
+    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Query and values are prepared above; the table name is validated.
+    $result = $wpdb->query($query);
+
+    if (1 === (int) $result && 'page_load' === $source_type) {
+        AITMT_Runtime_Maintenance::increment_runtime_count($target_language);
+    }
+
+    return 1 === (int) $result;
 }
 
 function aitmt_fallback_queued_count()
@@ -5683,7 +6041,71 @@ function aitmt_fallback_normalize_source_type($source_type)
         return '';
     }
 
-    return substr($source_type, 0, 80);
+    $allowed = array(
+        'post',
+        'page',
+        'product',
+        'product_variation',
+        'taxonomy',
+        'menu',
+        'widget',
+        'elementor',
+        'wpfd_file',
+        'page_load',
+        'string',
+        'scan',
+        'seo',
+        'manual',
+        'import',
+        'legacy_runtime',
+    );
+
+    if (in_array($source_type, $allowed, true)) {
+        return $source_type;
+    }
+
+    if (function_exists('get_post_type_object')) {
+        $post_type_object = get_post_type_object($source_type);
+        if ($post_type_object && !empty($post_type_object->public)) {
+            return substr($source_type, 0, 80);
+        }
+    }
+
+    if (preg_match('/^(post|page|product|product_variation|taxonomy|menu|widget|elementor|seo)_meta$/', $source_type)) {
+        return substr($source_type, 0, 80);
+    }
+
+    if (preg_match('/^([a-z0-9_]+)_meta$/', $source_type, $matches) && function_exists('get_post_type_object')) {
+        $post_type_object = get_post_type_object($matches[1]);
+        if ($post_type_object && !empty($post_type_object->public)) {
+            return substr($source_type, 0, 80);
+        }
+    }
+
+    return '';
+}
+
+function aitmt_fallback_runtime_excluded_source_types()
+{
+    $options = aitmt_fallback_options();
+    $raw = preg_split('/[\s,]+/', strtolower((string) ($options['runtime_excluded_source_types'] ?? '')));
+    $types = array();
+
+    foreach ((array) $raw as $source_type) {
+        $source_type = sanitize_key($source_type);
+        if ('' !== $source_type) {
+            $types[] = $source_type;
+        }
+    }
+
+    return array_values(array_unique($types));
+}
+
+function aitmt_fallback_source_type_is_excluded($source_type)
+{
+    $source_type = aitmt_fallback_normalize_source_type($source_type);
+
+    return '' !== $source_type && in_array($source_type, aitmt_fallback_runtime_excluded_source_types(), true);
 }
 
 function aitmt_fallback_normalize_field_key($field_key)
@@ -6617,7 +7039,7 @@ function aitmt_fallback_cron_process_queue()
     update_option('aitmt_cron_queue_result', array_merge($result, array('created_at' => current_time('mysql'))), false);
 }
 
-function aitmt_fallback_normalize_text($text)
+function aitmt_fallback_legacy_normalize_text($text)
 {
     $text = html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = preg_replace('/\s+/u', ' ', trim($text));
@@ -6625,9 +7047,32 @@ function aitmt_fallback_normalize_text($text)
     return null === $text ? '' : $text;
 }
 
+function aitmt_fallback_normalize_text($text)
+{
+    $text = html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = str_replace(array("\r\n", "\r", "\xc2\xa0", "\xe2\x80\xaf"), array("\n", "\n", ' ', ' '), $text);
+    $text = preg_replace('/[\x{200B}-\x{200D}\x{2060}\x{FEFF}]/u', '', $text);
+
+    if (class_exists('Normalizer')) {
+        $normalized = Normalizer::normalize($text, Normalizer::FORM_C);
+        if (false !== $normalized) {
+            $text = $normalized;
+        }
+    }
+
+    $text = preg_replace('/[\p{Z}\s]+/u', ' ', trim($text));
+
+    return null === $text ? '' : $text;
+}
+
 function aitmt_fallback_translation_hash($text)
 {
     return hash('sha256', aitmt_fallback_normalize_text($text));
+}
+
+function aitmt_fallback_legacy_translation_hash($text)
+{
+    return hash('sha256', aitmt_fallback_legacy_normalize_text($text));
 }
 
 function aitmt_fallback_text_length($text)
@@ -6737,6 +7182,26 @@ function aitmt_fallback_non_translatable_reason($text, $field_key = '')
 function aitmt_fallback_is_translatable_text($text, $record_rejection = false, $context = array())
 {
     $context = is_array($context) ? $context : array();
+    $source_type = isset($context['source_type']) ? aitmt_fallback_normalize_source_type($context['source_type']) : '';
+    if ('page_load' === $source_type) {
+        $options = aitmt_fallback_options();
+        $length = aitmt_fallback_text_length(aitmt_fallback_normalize_text($text));
+        $minimum = max(3, absint($options['runtime_min_text_length'] ?? 3));
+        $maximum = max($minimum, min(5000, absint($options['runtime_max_text_length'] ?? 800)));
+        if ($length < $minimum) {
+            if ($record_rejection) {
+                aitmt_fallback_record_rejected_string('runtime_too_short', $text, $context);
+            }
+            return false;
+        }
+        if ($length > $maximum) {
+            if ($record_rejection) {
+                aitmt_fallback_record_rejected_string('runtime_too_long', $text, $context);
+            }
+            return false;
+        }
+    }
+
     $reason = aitmt_fallback_non_translatable_reason($text, isset($context['field_key']) ? $context['field_key'] : '');
 
     if ('' !== $reason) {
@@ -9653,19 +10118,47 @@ function aitmt_fallback_clear_queue_handler()
 
     check_admin_referer('aitmt_clear_queue');
 
-    global $wpdb;
-    if (aitmt_fallback_translation_table_exists()) {
-        $wpdb->delete(aitmt_fallback_translation_table(), array('status' => 'queued'), array('%s'));
-    }
+    $result = aitmt_fallback_delete_queue_batch('status = %s', array('queued'));
     update_option('aitmt_queue_result', array(
         'ok' => true,
-        'message' => 'Queued items cleared.',
+        'message' => sprintf('Cleared %d queued item(s) in this bounded batch. Repeat to continue.', absint($result['rows'] ?? 0)),
         'processed' => 0,
         'created_at' => current_time('mysql'),
     ), false);
 
     wp_safe_redirect(admin_url('admin.php?page=ait-multilingual-translate-scanner'));
     exit;
+}
+
+function aitmt_fallback_delete_queue_batch($where, $args, $limit = 1000)
+{
+    global $wpdb;
+
+    $table = aitmt_fallback_translation_table_sql();
+    if ('' === $table || !aitmt_fallback_translation_table_exists()) {
+        return array('rows' => 0, 'characters' => 0);
+    }
+
+    $args = array_values((array) $args);
+    $args[] = max(1, min(5000, absint($limit)));
+    $select = $wpdb->prepare(
+        "SELECT id, CHAR_LENGTH(source_text) AS characters FROM {$table} WHERE {$where} ORDER BY id ASC LIMIT %d",
+        ...$args
+    );
+    $rows = $wpdb->get_results($select, ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Where clause is selected by internal callers and all values are prepared.
+    $ids = array_map('absint', wp_list_pluck((array) $rows, 'id'));
+    if (empty($ids)) {
+        return array('rows' => 0, 'characters' => 0);
+    }
+
+    $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+    $delete = $wpdb->prepare("DELETE FROM {$table} WHERE id IN ({$placeholders})", ...$ids);
+    $deleted = (int) $wpdb->query($delete); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- IDs are prepared and table name is validated.
+
+    return array(
+        'rows' => $deleted,
+        'characters' => array_sum(array_map('absint', wp_list_pluck((array) $rows, 'characters'))),
+    );
 }
 
 function aitmt_fallback_clear_unknown_queue_handler()
@@ -9688,23 +10181,14 @@ function aitmt_fallback_clear_unknown_queue_handler()
         exit;
     }
 
-    global $wpdb;
-    $deleted = 0;
-    $table = aitmt_fallback_translation_table_sql();
-    if ('' !== $table && aitmt_fallback_translation_table_exists()) {
-        $deleted = (int) $wpdb->query(
-            $wpdb->prepare(
-                "DELETE FROM {$table} WHERE status = %s AND (source_type = %s OR source_type = %s)",
-                'queued',
-                '',
-                'unknown'
-            )
-        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
-    }
+    $result = aitmt_fallback_delete_queue_batch(
+        'status = %s AND (source_type = %s OR source_type = %s)',
+        array('queued', '', 'unknown')
+    );
 
     update_option('aitmt_queue_result', array(
         'ok' => true,
-        'message' => sprintf('Cleared %d unknown queued item(s).', $deleted),
+        'message' => sprintf('Cleared %d unknown queued item(s) in this bounded batch. Repeat to continue.', absint($result['rows'] ?? 0)),
         'processed' => 0,
         'created_at' => current_time('mysql'),
     ), false);
@@ -9733,27 +10217,18 @@ function aitmt_fallback_clear_technical_queue_handler()
         exit;
     }
 
-    global $wpdb;
-    $deleted = 0;
-    $characters = 0;
-    $table = aitmt_fallback_translation_table_sql();
-
-    if ('' !== $table && aitmt_fallback_translation_table_exists()) {
-        $stats = aitmt_fallback_technical_queue_stats();
-        $characters = absint($stats['characters'] ?? 0);
-        $where = aitmt_fallback_technical_queue_where_sql();
-        $args = aitmt_fallback_technical_queue_where_args('queued');
-        $deleted = (int) $wpdb->query(
-            $wpdb->prepare(
-                "DELETE FROM {$table} WHERE {$where}",
-                ...$args
-            )
-        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
-    }
+    $result = aitmt_fallback_delete_queue_batch(
+        aitmt_fallback_technical_queue_where_sql(),
+        aitmt_fallback_technical_queue_where_args('queued')
+    );
 
     update_option('aitmt_queue_result', array(
         'ok' => true,
-        'message' => sprintf('Cleared %1$d technical/non-translatable queued item(s), about %2$d character(s).', $deleted, $characters),
+        'message' => sprintf(
+            'Cleared %1$d technical/non-translatable queued item(s), about %2$d character(s), in this bounded batch. Repeat to continue.',
+            absint($result['rows'] ?? 0),
+            absint($result['characters'] ?? 0)
+        ),
         'processed' => 0,
         'created_at' => current_time('mysql'),
     ), false);
@@ -9782,31 +10257,18 @@ function aitmt_fallback_clear_page_load_queue_handler()
         exit;
     }
 
-    global $wpdb;
-    $deleted = 0;
-    $characters = 0;
-    $table = aitmt_fallback_translation_table_sql();
-
-    if ('' !== $table && aitmt_fallback_translation_table_exists()) {
-        $characters = (int) $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COALESCE(SUM(CHAR_LENGTH(source_text)), 0) FROM {$table} WHERE status = %s AND source_type = %s",
-                'queued',
-                'page_load'
-            )
-        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
-        $deleted = (int) $wpdb->query(
-            $wpdb->prepare(
-                "DELETE FROM {$table} WHERE status = %s AND source_type = %s",
-                'queued',
-                'page_load'
-            )
-        ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name is validated; values are prepared above.
-    }
+    $result = aitmt_fallback_delete_queue_batch(
+        'status = %s AND source_type = %s',
+        array('queued', 'page_load')
+    );
 
     update_option('aitmt_queue_result', array(
         'ok' => true,
-        'message' => sprintf('Cleared %1$d page-load queued item(s), about %2$d queued character(s).', $deleted, absint($characters)),
+        'message' => sprintf(
+            'Cleared %1$d page-load queued item(s), about %2$d queued character(s), in this bounded batch. Repeat to continue.',
+            absint($result['rows'] ?? 0),
+            absint($result['characters'] ?? 0)
+        ),
         'processed' => 0,
         'created_at' => current_time('mysql'),
     ), false);
@@ -10384,6 +10846,35 @@ function aitmt_fallback_settings_page()
                         <?php if ('1' === $options['draft_mode'] && '1' === $options['translate_on_page_load']) : ?>
                             <p class="notice notice-warning inline aitmt-inline-warning"><?php esc_html_e('Warning: draft mode plus page-load translation can create many draft rows while visitors browse. Use queue processing instead for production sites.', 'ait-multilingual-translate'); ?></p>
                         <?php endif; ?>
+                    </td>
+                </tr>
+                <tr class="aitmt-advanced-only">
+                    <th scope="row"><?php esc_html_e('Runtime translation cache', 'ait-multilingual-translate'); ?></th>
+                    <td>
+                        <label><input type="checkbox" name="aitmt_options[runtime_page_translation]" value="1" <?php checked($options['runtime_page_translation'], '1'); ?>> <?php esc_html_e('Allow direct provider translation during a public page request', 'ait-multilingual-translate'); ?></label><br>
+                        <label><input type="checkbox" name="aitmt_options[runtime_db_storage]" value="1" <?php checked($options['runtime_db_storage'], '1'); ?>> <?php esc_html_e('Allow page-load strings and translations to be stored in the database', 'ait-multilingual-translate'); ?></label><br>
+                        <label><input type="checkbox" name="aitmt_options[runtime_auto_cleanup]" value="1" <?php checked($options['runtime_auto_cleanup'], '1'); ?>> <?php esc_html_e('Automatically remove a small daily batch of expired page-load cache rows', 'ait-multilingual-translate'); ?></label>
+                        <br><label><input type="checkbox" name="aitmt_options[runtime_translate_woocommerce_private]" value="1" <?php checked($options['runtime_translate_woocommerce_private'], '1'); ?>> <?php esc_html_e('Render existing saved translations on cart, checkout, and account pages', 'ait-multilingual-translate'); ?></label>
+                        <p class="description"><?php esc_html_e('This option never collects, stores, or sends private WooCommerce page text to a provider. It only permits rendering translations that already exist.', 'ait-multilingual-translate'); ?></p>
+                        <p class="description"><?php esc_html_e('All three options are disabled by default. Normal scanner, queue, translation matrix, menu, widget, and saved translation output continue to work without runtime database storage.', 'ait-multilingual-translate'); ?></p>
+
+                        <label for="aitmt-runtime-cache-ttl"><?php esc_html_e('Runtime cache TTL (days)', 'ait-multilingual-translate'); ?></label><br>
+                        <input id="aitmt-runtime-cache-ttl" type="number" min="1" max="3650" name="aitmt_options[runtime_cache_ttl_days]" value="<?php echo esc_attr((string) $options['runtime_cache_ttl_days']); ?>"><br>
+                        <label for="aitmt-runtime-max-rows"><?php esc_html_e('Maximum page-load rows per target language', 'ait-multilingual-translate'); ?></label><br>
+                        <input id="aitmt-runtime-max-rows" type="number" min="100" max="100000" step="100" name="aitmt_options[runtime_max_rows_per_language]" value="<?php echo esc_attr((string) $options['runtime_max_rows_per_language']); ?>"><br>
+                        <label for="aitmt-runtime-min-length"><?php esc_html_e('Minimum runtime text length', 'ait-multilingual-translate'); ?></label><br>
+                        <input id="aitmt-runtime-min-length" type="number" min="3" max="100" name="aitmt_options[runtime_min_text_length]" value="<?php echo esc_attr((string) $options['runtime_min_text_length']); ?>"><br>
+                        <label for="aitmt-runtime-max-length"><?php esc_html_e('Maximum runtime text length', 'ait-multilingual-translate'); ?></label><br>
+                        <input id="aitmt-runtime-max-length" type="number" min="50" max="5000" step="50" name="aitmt_options[runtime_max_text_length]" value="<?php echo esc_attr((string) $options['runtime_max_text_length']); ?>">
+
+                        <p><label for="aitmt-runtime-excluded-paths"><?php esc_html_e('Excluded URL paths (one per line)', 'ait-multilingual-translate'); ?></label></p>
+                        <textarea id="aitmt-runtime-excluded-paths" class="large-text code" rows="5" name="aitmt_options[runtime_excluded_paths]"><?php echo esc_textarea($options['runtime_excluded_paths']); ?></textarea>
+                        <p><label for="aitmt-runtime-excluded-selectors"><?php esc_html_e('Excluded selectors (class, ID, tag, or [attribute])', 'ait-multilingual-translate'); ?></label></p>
+                        <textarea id="aitmt-runtime-excluded-selectors" class="large-text code" rows="4" name="aitmt_options[runtime_excluded_selectors]"><?php echo esc_textarea($options['runtime_excluded_selectors']); ?></textarea>
+                        <p><label for="aitmt-runtime-excluded-source-types"><?php esc_html_e('Excluded source types (comma or line separated)', 'ait-multilingual-translate'); ?></label></p>
+                        <textarea id="aitmt-runtime-excluded-source-types" class="large-text code" rows="3" name="aitmt_options[runtime_excluded_source_types]"><?php echo esc_textarea($options['runtime_excluded_source_types']); ?></textarea>
+                        <p class="description"><?php esc_html_e('Runtime requests use per-string locks, a page-content signature, translation memory, and a separate usage table. Cart, checkout, account, AJAX, REST, previews, filters, hidden nodes, scripts, styles, and technical values are excluded.', 'ait-multilingual-translate'); ?></p>
+                        <p><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=ait-multilingual-translate-database')); ?>"><?php esc_html_e('Open Database Maintenance', 'ait-multilingual-translate'); ?></a></p>
                     </td>
                 </tr>
                 <tr class="aitmt-advanced-only">

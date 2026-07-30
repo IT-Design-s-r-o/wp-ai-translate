@@ -4,7 +4,7 @@
 
 Security reports are accepted for the latest public version of AIT Multilingual Translate.
 
-Current public version: **0.3.39**
+Current public version: **0.3.40**
 
 ## Reporting a Vulnerability
 

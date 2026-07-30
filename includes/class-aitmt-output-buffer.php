@@ -17,6 +17,7 @@ final class AITMT_Output_Buffer
         'canvas',
         'iframe',
         'object',
+        'template',
     );
 
     private static $buffer_level = 0;
@@ -129,6 +130,10 @@ final class AITMT_Output_Buffer
 
     private static function should_translate_request(): bool
     {
+        if (function_exists('aitmt_fallback_is_unsafe_page_load_request') && aitmt_fallback_is_unsafe_page_load_request()) {
+            return false;
+        }
+
         if (is_admin() || wp_doing_ajax() || is_feed() || is_robots() || is_trackback()) {
             return false;
         }
@@ -148,7 +153,10 @@ final class AITMT_Output_Buffer
         if ($node instanceof DOMElement) {
             $tag = strtolower($node->tagName);
 
-            if (in_array($tag, self::SKIP_TAGS, true)) {
+            if (
+                in_array($tag, self::SKIP_TAGS, true)
+                || (function_exists('aitmt_fallback_runtime_node_excluded') && aitmt_fallback_runtime_node_excluded($node))
+            ) {
                 return;
             }
 
@@ -197,18 +205,6 @@ final class AITMT_Output_Buffer
 
     private static function collect_attributes(DOMElement $node, array &$attribute_nodes) {
         $attributes = array('alt', 'title', 'placeholder', 'aria-label');
-        $tag = strtolower($node->tagName);
-
-        if ('input' === $tag || 'button' === $tag) {
-            $attributes[] = 'value';
-        }
-
-        if ('meta' === $tag && $node->hasAttribute('content')) {
-            $name = strtolower($node->getAttribute('name') ?: $node->getAttribute('property'));
-            if (in_array($name, array('description', 'og:title', 'og:description', 'twitter:title', 'twitter:description'), true)) {
-                $attributes[] = 'content';
-            }
-        }
 
         foreach (array_unique($attributes) as $attribute) {
             if (!$node->hasAttribute($attribute)) {

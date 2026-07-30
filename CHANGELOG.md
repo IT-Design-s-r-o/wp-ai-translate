@@ -4,6 +4,29 @@ All notable changes to AIT Multilingual Translate are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.40] - 2026-07-30
+
+### Added
+
+- Added an opt-in Database Maintenance screen with grouped statistics, dry-run previews, confirmation gates, and bounded cleanup batches.
+- Added WP-CLI maintenance commands for statistics, classification, dry runs, cleanup, index inspection, table analysis, optimization, and runtime self-tests.
+- Added a separate runtime usage table for cache hit counts and last-used timestamps without altering the large translation table.
+- Added configurable runtime cache TTL, per-language capacity, text length limits, excluded paths, selectors, and source types.
+
+### Changed
+
+- Page-load provider translation and page-load database storage are now independent, disabled-by-default runtime features.
+- Runtime text is normalized consistently before hashing while existing legacy hashes remain readable.
+- Runtime DOM translation is limited to visible human-readable text and selected accessibility attributes.
+- Legacy translation writes now use atomic inserts and preserve published, manual, imported, and draft translations.
+
+### Fixed
+
+- Prevented empty or unknown source types from entering the translation queue.
+- Prevented concurrent page requests from sending the same missing string to a provider.
+- Prevented cart, checkout, account, AJAX, REST, preview, feed, XML, sitemap, script, style, hidden, and technical content from runtime collection.
+- Replaced unbounded page-load queue deletion with resumable batches.
+
 ## [0.3.39] - 2026-07-03
 
 ### Added

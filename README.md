@@ -3,7 +3,7 @@
 [![WordPress](https://img.shields.io/badge/WordPress-6.0%2B-21759b.svg)](https://wordpress.org/plugins/ait-multilingual-translate/)
 [![PHP](https://img.shields.io/badge/PHP-7.4%2B-777bb4.svg)](https://www.php.net/)
 [![License](https://img.shields.io/badge/License-GPLv2%20or%20later-46a546.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.3.39-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.3.40-blue.svg)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/badge/Downloads-coming%20soon-lightgrey.svg)](https://wordpress.org/plugins/ait-multilingual-translate/)
 
 AIT Multilingual Translate is an AI-powered multilingual translation plugin for WordPress. It helps site owners scan content, queue translations, reuse saved translations, edit translated text on the frontend, and publish multilingual pages with SEO-friendly language URLs.
@@ -27,6 +27,7 @@ AIT Multilingual Translate is an AI-powered multilingual translation plugin for 
 - Setup Wizard for first-run configuration.
 - Safe API onboarding with provider pricing notices, free-quota guidance, conservative defaults, and cost estimates.
 - Debugging tools for provider tests, route diagnostics, queue status, and safe log export.
+- Opt-in runtime database maintenance with dry runs, bounded cleanup batches, and WP-CLI commands for large sites.
 
 ## AI Providers
 
@@ -45,6 +46,11 @@ No API key is bundled with the plugin. Provider keys can be saved in plugin sett
 The queue is designed for production-friendly translation workflows. Missing strings can be collected, reviewed, and translated in controlled batches instead of forcing visitors to wait for provider calls during page load.
 
 Queue processing supports manual runs and background processing through WP-Cron, with conservative batch sizes recommended for live sites.
+
+Direct provider translation and database collection during public page loads are
+disabled by default. See
+[`docs/RUNTIME-DATABASE-MAINTENANCE.md`](docs/RUNTIME-DATABASE-MAINTENANCE.md)
+before enabling runtime storage or cleaning legacy runtime rows.
 
 ## Frontend Editor
 

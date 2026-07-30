@@ -8,6 +8,14 @@ final class AITMT_Translator
 {
     public static function translate_segments(array $segments, string $target_language, string $context = 'html'): array
     {
+        if (function_exists('aitmt_fallback_translate_segments')) {
+            return aitmt_fallback_translate_segments(
+                $segments,
+                AITMT_Settings::source_language(),
+                $target_language
+            );
+        }
+
         $target_language = AITMT_Languages::normalize_code($target_language);
         $source_language = AITMT_Settings::source_language();
 
@@ -52,6 +60,17 @@ final class AITMT_Translator
 
     public static function is_translatable_text(string $text): bool
     {
+        if (function_exists('aitmt_fallback_is_translatable_text')) {
+            return aitmt_fallback_is_translatable_text(
+                $text,
+                true,
+                array(
+                    'source_type' => 'page_load',
+                    'field_key' => 'legacy_runtime',
+                )
+            );
+        }
+
         $text = trim($text);
 
         $length = function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text);

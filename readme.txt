@@ -4,7 +4,7 @@ Donate link: https://wp-ai.itdesign.biz/support-development/
 Tags: translation, ai, multilingual, ecommerce, localization
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 0.3.39
+Stable tag: 0.3.40
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -130,6 +130,16 @@ Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AI
 8. Debugger with provider test, route diagnostics, queue status, and safe log export.
 
 == Changelog ==
+
+= 0.3.40 =
+
+* Added opt-in Database Maintenance with grouped statistics, dry runs, confirmation gates, and bounded cleanup batches.
+* Added WP-CLI maintenance commands and a separate runtime cache usage table.
+* Disabled page-load provider translation and runtime database storage by default.
+* Added runtime request locks, page signatures, normalized hashing, legacy hash lookup, source type validation, and cache capacity controls.
+* Limited runtime DOM processing to visible human-readable content and blocked private WooCommerce, AJAX, REST, preview, feed, XML, sitemap, script, style, hidden, and technical data.
+* Changed legacy writes to atomic inserts that preserve published, manual, imported, and draft translations.
+* Replaced unbounded page-load queue deletion with resumable batches.
 
 = 0.3.39 =
 
@@ -285,6 +295,9 @@ Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AI
 * Improved menu language switcher behavior for current-language switcher items.
 
 == Upgrade Notice ==
+
+= 0.3.40 =
+Adds disabled-by-default runtime storage, request locks, safer visible-text extraction, and opt-in batched database maintenance for large translation tables.
 
 = 0.3.39 =
 Adds safer API defaults and provider pricing guidance to help prevent unexpected translation costs.
