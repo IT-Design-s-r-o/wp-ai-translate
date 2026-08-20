@@ -3,8 +3,8 @@ Contributors: itdesignsro
 Donate link: https://wp-ai.itdesign.biz/support-development/
 Tags: translation, ai, multilingual, ecommerce, localization
 Requires at least: 6.0
-Tested up to: 7.0
-Stable tag: 0.3.40
+Tested up to: 7.1
+Stable tag: 0.4.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -22,7 +22,7 @@ Language flag icons are bundled locally from the MIT-licensed lipis/flag-icons p
 = Key features =
 
 * Select source and target languages.
-* Translate with OpenAI, Google Translate, DeepL, Gemini, or Grok/xAI.
+* Translate with OpenAI, Google Translate, DeepL, Gemini, Grok/xAI, Claude, Yandex Translate, YandexGPT, Mistral AI, DeepSeek, Qwen, or Baidu Qianfan.
 * Choose a global Translation Mode / Tone of Voice for AI providers such as SEO Optimized, Marketing, eCommerce, Technical, Legal, Luxury Brand, Friendly, or Custom Prompt.
 * Use AI Cost Optimization settings for Cheap, Balanced, or Premium model guidance, temperature control, request limits, token estimates, cache hits, and duplicate-skipped statistics.
 * Store translations locally and reuse them until source text changes.
@@ -81,6 +81,48 @@ Grok/xAI:
 * Terms: https://x.ai/legal/terms-of-service
 * Privacy: https://x.ai/legal/privacy-policy
 
+Claude / Anthropic:
+
+* Sends selected strings, language instructions, and the selected model to the Anthropic Messages API when Claude is the active provider.
+* Terms: https://www.anthropic.com/legal/commercial-terms
+* Privacy: https://www.anthropic.com/legal/privacy
+
+Yandex Translate:
+
+* Sends selected strings, source and target language codes, and the configured folder ID to Yandex Cloud Translate when Yandex Translate is the active provider.
+* Terms: https://yandex.com/legal/cloud_termsofuse/en/
+* Privacy: https://yandex.com/legal/confidential/
+
+YandexGPT:
+
+* Sends selected strings, language instructions, the configured folder ID, and the selected model to YandexGPT when YandexGPT is the active provider.
+* Terms: https://yandex.com/legal/cloud_termsofuse/en/
+* Privacy: https://yandex.com/legal/confidential/
+
+Mistral AI:
+
+* Sends selected strings, language instructions, and the selected model to the Mistral API when Mistral AI is the active provider.
+* Terms: https://legal.mistral.ai/terms
+* Privacy: https://legal.mistral.ai/terms/privacy-policy
+
+DeepSeek:
+
+* Sends selected strings, language instructions, and the selected model to the DeepSeek API when DeepSeek is the active provider.
+* Terms: https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html
+* Privacy: https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html
+
+Qwen / Alibaba Cloud Model Studio:
+
+* Sends selected strings, language instructions, the selected model, and the selected service region to Alibaba Cloud Model Studio when Qwen is the active provider.
+* Terms: https://www.alibabacloud.com/help/en/legal/latest/alibaba-cloud-international-website-product-terms-of-service-v-3-8-0
+* Privacy: https://www.alibabacloud.com/help/en/legal/latest/historic
+
+Baidu Qianfan:
+
+* Sends selected strings, language instructions, and the selected model to Baidu Qianfan when Baidu Qianfan is the active provider.
+* Terms: https://intl.cloud.baidu.com/en/doc/qianfan/s/Cmn5zc5tn
+* Privacy: https://intl.cloud.baidu.com/en/doc/Agreements/s/Plr0fi68q-intl-en
+
 == Installation ==
 
 1. Upload the `ait-multilingual-translate` folder to `/wp-content/plugins/` or install the ZIP through **Plugins > Add New > Upload Plugin**.
@@ -116,7 +158,7 @@ The debugger masks provider keys. Safe debug exports redact secrets and sensitiv
 
 = Can I define API keys in wp-config.php? =
 
-Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AITMT_GROK_API_KEY`, `AITMT_GOOGLE_TRANSLATE_API_KEY`, and `AITMT_DEEPL_API_KEY`.
+Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AITMT_GROK_API_KEY`, `AITMT_GOOGLE_TRANSLATE_API_KEY`, `AITMT_DEEPL_API_KEY`, `AITMT_CLAUDE_API_KEY`, `AITMT_YANDEX_TRANSLATE_API_KEY`, `AITMT_YANDEXGPT_API_KEY`, `AITMT_MISTRAL_API_KEY`, `AITMT_DEEPSEEK_API_KEY`, `AITMT_QWEN_API_KEY`, and `AITMT_BAIDU_API_KEY`.
 
 == Screenshots ==
 
@@ -130,6 +172,17 @@ Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AI
 8. Debugger with provider test, route diagnostics, queue status, and safe log export.
 
 == Changelog ==
+
+= 0.4.0 =
+
+* Added protected-content placeholders that preserve scripts, styles, templates, code samples, shortcodes, comments, PHP fragments, and template syntax byte-for-byte.
+* Added recursive no-translate exclusions and regional locale handling with exact-locale lookup plus base-language fallback.
+* Added a separate default frontend language while keeping the original content language unchanged.
+* Added Claude, Yandex Translate, YandexGPT, Mistral AI, DeepSeek, Qwen, and Baidu Qianfan provider adapters with unsaved connection testing.
+* Added provider credential constants, model and region settings, configuration signatures, migration backup, and cache diagnostics.
+* Added canonical and hreflang output for enabled language variants.
+* Added dependency-free regression tests and mocked WordPress HTTP adapter tests that never contact provider services.
+* Improved Google Translate key handling by sending the key in an HTTP header instead of the request URL.
 
 = 0.3.40 =
 
@@ -295,6 +348,9 @@ Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AI
 * Improved menu language switcher behavior for current-language switcher items.
 
 == Upgrade Notice ==
+
+= 0.4.0 =
+Adds protected-content restoration, regional locales, a separate frontend default language, and seven provider adapters. Back up settings and test provider credentials on staging before production use.
 
 = 0.3.40 =
 Adds disabled-by-default runtime storage, request locks, safer visible-text extraction, and opt-in batched database maintenance for large translation tables.

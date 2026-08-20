@@ -33,14 +33,14 @@ Priority providers:
 - Claude
 - Yandex Translate
 - YandexGPT / Alice
-
-Future provider architecture targets:
-
 - Mistral
 - DeepSeek
 - Qwen
-- Moonshot AI
 - Baidu ERNIE
+
+Future provider architecture targets:
+
+- Moonshot AI
 - Cohere
 - Together AI
 - OpenRouter

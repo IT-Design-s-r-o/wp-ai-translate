@@ -16,7 +16,7 @@ if (!defined('ABSPATH')) {
 final class AITMT_Runtime_Maintenance
 {
     const USAGE_SCHEMA_VERSION = 1;
-    const SETTINGS_MIGRATION_VERSION = 2;
+    const SETTINGS_MIGRATION_VERSION = 3;
     const CRON_HOOK = 'aitmt_runtime_cache_cleanup_event';
 
     /**
@@ -28,6 +28,7 @@ final class AITMT_Runtime_Maintenance
         add_action('init', array(__CLASS__, 'maybe_install'), 1);
         add_action('admin_menu', array(__CLASS__, 'register_admin_page'), 99);
         add_action('admin_post_aitmt_database_maintenance', array(__CLASS__, 'handle_admin_action'));
+        add_action('admin_notices', array(__CLASS__, 'render_migration_notice'));
         add_action(self::CRON_HOOK, array(__CLASS__, 'scheduled_cleanup'));
         add_action('init', array(__CLASS__, 'sync_cleanup_schedule'), 30);
 
@@ -75,6 +76,21 @@ final class AITMT_Runtime_Maintenance
     {
         $options = get_option('aitmt_options', array());
         $options = is_array($options) ? $options : array();
+        $backup_option = 'aitmt_options_backup_pre_0_4_0';
+
+        if (false === get_option($backup_option, false)) {
+            add_option(
+                $backup_option,
+                array(
+                    'plugin_version' => defined('AITMT_VERSION') ? AITMT_VERSION : '',
+                    'created_at' => current_time('mysql'),
+                    'options' => $options,
+                ),
+                '',
+                false
+            );
+        }
+
         $defaults = array(
             'runtime_page_translation' => '0',
             'runtime_db_storage' => '0',
@@ -84,9 +100,26 @@ final class AITMT_Runtime_Maintenance
             'runtime_min_text_length' => 3,
             'runtime_max_text_length' => 800,
             'runtime_excluded_paths' => "/wp-json/\n/feed/",
-            'runtime_excluded_selectors' => '.notranslate, [translate="no"], [data-aitmt-no-translate]',
+            'runtime_excluded_selectors' => '.notranslate, [translate="no"], [data-aitmt-no-translate], [data-no-translate], [data-ai-translate-ignore]',
             'runtime_excluded_source_types' => '',
             'runtime_translate_woocommerce_private' => '0',
+            'default_frontend_language' => '',
+            'claude_api_key' => '',
+            'claude_model' => 'claude-haiku-4-5-20251001',
+            'yandex_translate_api_key' => '',
+            'yandex_translate_folder_id' => '',
+            'yandexgpt_api_key' => '',
+            'yandexgpt_folder_id' => '',
+            'yandexgpt_model' => 'yandexgpt-lite/latest',
+            'mistral_api_key' => '',
+            'mistral_model' => 'mistral-small-latest',
+            'deepseek_api_key' => '',
+            'deepseek_model' => 'deepseek-v4-flash',
+            'qwen_api_key' => '',
+            'qwen_model' => 'qwen3.7-plus',
+            'qwen_region' => 'us',
+            'baidu_api_key' => '',
+            'baidu_model' => 'ernie-5.0',
         );
         $changed = false;
 
@@ -103,11 +136,37 @@ final class AITMT_Runtime_Maintenance
             $changed = true;
         }
 
-        if ($changed) {
-            update_option('aitmt_options', $options, false);
+        if ($changed && !update_option('aitmt_options', $options, false)) {
+            update_option('aitmt_migration_error', __('The settings migration could not be saved. Existing settings were left available in the migration backup.', 'ait-multilingual-translate'), false);
+            return;
         }
 
+        $saved = get_option('aitmt_options', array());
+        if (!is_array($saved) || array_diff_key($defaults, $saved)) {
+            update_option('aitmt_migration_error', __('The settings migration verification failed. Review the migration backup before changing provider settings.', 'ait-multilingual-translate'), false);
+            return;
+        }
+
+        delete_option('aitmt_migration_error');
         update_option('aitmt_runtime_safety_migration_version', self::SETTINGS_MIGRATION_VERSION, false);
+    }
+
+    /**
+     * Show a migration failure without exposing stored settings or API keys.
+     */
+    public static function render_migration_notice()
+    {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+
+        $message = get_option('aitmt_migration_error', '');
+        if ('' === (string) $message) {
+            return;
+        }
+        ?>
+        <div class="notice notice-error"><p><?php echo esc_html((string) $message); ?></p></div>
+        <?php
     }
 
     /**
@@ -272,6 +331,21 @@ final class AITMT_Runtime_Maintenance
     }
 
     /**
+     * Return today's aggregate diagnostics without exposing translated content.
+     *
+     * @return array<string,int>
+     */
+    public static function diagnostics_today()
+    {
+        $counters = get_option('aitmt_runtime_diagnostics', array());
+        $counters = is_array($counters) ? $counters : array();
+        $day = gmdate('Y-m-d');
+        $today = isset($counters[$day]) && is_array($counters[$day]) ? $counters[$day] : array();
+
+        return array_map('absint', $today);
+    }
+
+    /**
      * Register the maintenance page.
      */
     public static function register_admin_page()
@@ -386,7 +460,7 @@ final class AITMT_Runtime_Maintenance
     {
         return array(
             'stale-page-load' => __('Delete stale page-load cache rows', 'ait-multilingual-translate'),
-            'all-runtime' => __('Delete all page-load and legacy runtime cache rows', 'ait-multilingual-translate'),
+            'all-runtime' => __('Clear generated runtime translation cache (page-load and legacy rows)', 'ait-multilingual-translate'),
             'legacy-runtime' => __('Delete confirmed legacy runtime rows', 'ait-multilingual-translate'),
             'old-failed' => __('Delete old failed rows', 'ait-multilingual-translate'),
             'empty-source-type' => __('Delete old unclassified runtime candidates', 'ait-multilingual-translate'),

@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AIT Multilingual Translate 0.3.40\n"
+"Project-Id-Version: AIT Multilingual Translate 0.4.0\n"
 "Report-Msgid-Bugs-To: https://wp-ai.itdesign.biz/\n"
 "POT-Creation-Date: 2026-05-20 13:30+04:00\n"
 "MIME-Version: 1.0\n"
@@ -135,7 +135,7 @@ msgid "OpenAI / ChatGPT"
 msgstr ""
 
 #: includes/class-wpait-settings.php
-msgid "Claude, Gemini, and Grok can be added as providers after this first version."
+msgid "Configure only the providers you plan to use. Provider requests are sent only after you save a key and start a translation action."
 msgstr ""
 
 #: includes/class-wpait-settings.php
@@ -1359,7 +1359,7 @@ msgid "Tone of Voice affects AI-based translations only. Use Neutral mode for ac
 msgstr ""
 
 #: ait-multilingual-translate.php
-msgid "Tone of Voice is applied only to prompt-based AI providers. In this Public Beta that means OpenAI, Gemini, and Grok/xAI; planned Claude, Mistral, DeepSeek, and similar AI providers will use the same setting when their API layers are added. Google Translate and DeepL ignore this setting."
+msgid "Tone of Voice is applied to prompt-based AI providers: OpenAI, Gemini, Grok/xAI, Claude, YandexGPT, Mistral, DeepSeek, Qwen, and Baidu Qianfan. Google Translate, DeepL, and Yandex Translate ignore this setting."
 msgstr ""
 
 #: ait-multilingual-translate.php

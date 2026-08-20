@@ -4,6 +4,28 @@ All notable changes to AIT Multilingual Translate are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] - 2026-08-20
+
+### Added
+
+- Added byte-safe protection for scripts, styles, templates, code samples, shortcodes, comments, PHP fragments, and common template syntax before DOM parsing or provider translation.
+- Added recursive no-translate selectors and regional locale variants with exact-locale lookup and base-language fallback.
+- Added a separate default frontend language without changing the original source language.
+- Added Claude, Yandex Translate, YandexGPT, Mistral AI, DeepSeek, Qwen, and Baidu Qianfan adapters through a unified provider registry.
+- Added unsaved provider connection testing, provider credential constants, model and region settings, migration backup, and configuration diagnostics.
+- Added canonical and hreflang output for enabled language variants.
+- Added dependency-free regression tests and mocked WordPress HTTP provider tests.
+
+### Changed
+
+- Updated the translation pipeline and prompt signatures so changed provider, model, locale, protection, and exclusion settings cannot reuse incompatible cache entries.
+- Google Translate API keys are sent in the request header instead of the request URL.
+
+### Fixed
+
+- Prevented template placeholders and technical content from being modified by DOM link rewriting or provider translation.
+- Added strict protected-content restoration with original-response fallback when a placeholder cannot be restored safely.
+
 ## [0.3.40] - 2026-07-30
 
 ### Added

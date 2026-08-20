@@ -29,7 +29,7 @@ try {
         $relative = $_.FullName.Substring($root.Length).TrimStart('\', '/')
         $relativeUnix = $relative -replace '\\', '/'
 
-        if ($relativeUnix -match '(^|/)(\.git|\.github|\.tools|dist|docs|wordpress-org-assets|node_modules|vendor)(/|$)') {
+        if ($relativeUnix -match '(^|/)(\.git|\.github|\.tools|dist|docs|tests|wordpress-org-assets|node_modules|vendor)(/|$)') {
             return
         }
 

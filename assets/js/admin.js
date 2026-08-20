@@ -180,6 +180,91 @@
                 }, function () {
                     select.value = previous;
                     previousValues.set(select, previous);
+                    select.dispatchEvent(new CustomEvent('aitmt:provider-restored', {
+                        bubbles: true,
+                        detail: {provider: previous}
+                    }));
+                });
+            });
+        });
+    }
+
+    function initProviderSettings() {
+        var config = window.AITMT_ADMIN || {};
+        var providerSelects = Array.prototype.slice.call(document.querySelectorAll('select[name="aitmt_options[provider]"]'));
+        var panels = Array.prototype.slice.call(document.querySelectorAll('[data-aitmt-provider-panel]'));
+        var testButtons = Array.prototype.slice.call(document.querySelectorAll('[data-aitmt-provider-test]'));
+
+        function showProvider(provider) {
+            panels.forEach(function (panel) {
+                var selected = panel.getAttribute('data-aitmt-provider-panel') === provider;
+                panel.classList.toggle('is-selected', selected);
+                if (selected) {
+                    panel.open = true;
+                }
+            });
+        }
+
+        providerSelects.forEach(function (select) {
+            select.addEventListener('change', function () {
+                showProvider(select.value);
+            });
+            select.addEventListener('aitmt:provider-restored', function () {
+                showProvider(select.value);
+            });
+            showProvider(select.value);
+        });
+
+        testButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                var provider = button.getAttribute('data-aitmt-provider-test') || '';
+                var panel = button.closest('[data-aitmt-provider-panel]');
+                var form = button.closest('form');
+                var result = panel ? panel.querySelector('.aitmt-provider-test-result') : null;
+                var language = panel ? panel.querySelector('[data-aitmt-provider-test-language]') : null;
+
+                if (!form || !config.ajaxUrl || !config.providerTestNonce || !window.fetch) {
+                    if (result) {
+                        result.textContent = config.testFailedText || 'Provider test failed.';
+                        result.className = 'aitmt-provider-test-result is-error';
+                    }
+                    return;
+                }
+
+                var body = new window.FormData(form);
+                body.set('action', 'aitmt_test_provider_settings');
+                body.set('nonce', config.providerTestNonce);
+                body.set('provider', provider);
+                body.set('target_language', language ? language.value : '');
+
+                button.disabled = true;
+                if (result) {
+                    result.textContent = config.testingText || 'Testing connection...';
+                    result.className = 'aitmt-provider-test-result is-loading';
+                }
+
+                window.fetch(config.ajaxUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: body
+                }).then(function (response) {
+                    return response.json();
+                }).then(function (payload) {
+                    var data = payload && payload.data ? payload.data : {};
+                    if (!payload || !payload.success) {
+                        throw new Error(data.message || config.testFailedText || 'Provider test failed.');
+                    }
+                    if (result) {
+                        result.textContent = data.message + (data.translation ? ' Result: ' + data.translation : '');
+                        result.className = 'aitmt-provider-test-result is-success';
+                    }
+                }).catch(function (error) {
+                    if (result) {
+                        result.textContent = error && error.message ? error.message : (config.testFailedText || 'Provider test failed.');
+                        result.className = 'aitmt-provider-test-result is-error';
+                    }
+                }).then(function () {
+                    button.disabled = false;
                 });
             });
         });
@@ -268,6 +353,7 @@
     function initAdmin() {
         initLanguageSearch();
         initProviderPricingNotice();
+        initProviderSettings();
         initAdminMode();
         initMenuSwitcherMetabox();
     }

@@ -3,7 +3,7 @@
 [![WordPress](https://img.shields.io/badge/WordPress-6.0%2B-21759b.svg)](https://wordpress.org/plugins/ait-multilingual-translate/)
 [![PHP](https://img.shields.io/badge/PHP-7.4%2B-777bb4.svg)](https://www.php.net/)
 [![License](https://img.shields.io/badge/License-GPLv2%20or%20later-46a546.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.3.40-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.4.0-blue.svg)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/badge/Downloads-coming%20soon-lightgrey.svg)](https://wordpress.org/plugins/ait-multilingual-translate/)
 
 AIT Multilingual Translate is an AI-powered multilingual translation plugin for WordPress. It helps site owners scan content, queue translations, reuse saved translations, edit translated text on the frontend, and publish multilingual pages with SEO-friendly language URLs.
@@ -38,6 +38,13 @@ AIT Multilingual Translate can work with multiple administrator-configured provi
 - xAI / Grok
 - Google Cloud Translation
 - DeepL
+- Claude / Anthropic
+- Yandex Translate
+- YandexGPT
+- Mistral AI
+- DeepSeek
+- Qwen / Alibaba Cloud Model Studio
+- Baidu Qianfan
 
 No API key is bundled with the plugin. Provider keys can be saved in plugin settings or defined in `wp-config.php` constants where supported.
 

@@ -3,7 +3,7 @@
  * Plugin Name: AIT Multilingual Translate
  * Description: AI-powered multilingual translation plugin compatible with WooCommerce and Elementor, with SEO-friendly URLs and frontend editing support.
  * Plugin URI: https://wp-ai.itdesign.biz
- * Version: 0.3.40
+ * Version: 0.4.0
  * Author: sotter IT Design
  * Author URI: https://wp-ai.itdesign.biz
  * Text Domain: ait-multilingual-translate
@@ -18,10 +18,12 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AITMT_VERSION', '0.3.40');
+define('AITMT_VERSION', '0.4.0');
 define('AITMT_PLUGIN_FILE', __FILE__);
 define('AITMT_PUBLIC_NAME', 'AIT Multilingual Translate');
 define('AITMT_PUBLIC_SLUG', 'ait-multilingual-translate');
+define('AITMT_PIPELINE_VERSION', '3');
+define('AITMT_PROMPT_VERSION', '2');
 
 if (!defined('AITMT_EDITION')) {
     define('AITMT_EDITION', 'public_beta');
@@ -30,6 +32,9 @@ if (!defined('AITMT_EDITION')) {
 define('AITMT_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('AITMT_PLUGIN_URL', plugin_dir_url(__FILE__));
 
+require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-protected-content.php';
+require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-locales.php';
+require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-provider-registry.php';
 require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-runtime-maintenance.php';
 AITMT_Runtime_Maintenance::bootstrap();
 
@@ -77,6 +82,7 @@ function aitmt_register_fallback_admin()
     add_action('admin_init', 'aitmt_fallback_register_settings');
     add_action('admin_init', 'aitmt_fallback_maybe_create_translation_table');
     add_action('admin_init', 'aitmt_fallback_maybe_flush_rewrites');
+    add_action('admin_notices', 'aitmt_fallback_invalid_selector_notice');
     add_action('admin_post_aitmt_save_settings', 'aitmt_fallback_save_settings_handler');
     add_action('admin_post_aitmt_apply_safe_defaults', 'aitmt_fallback_apply_safe_defaults_handler');
     add_action('admin_post_aitmt_debug_settings', 'aitmt_fallback_debug_settings_handler');
@@ -103,10 +109,16 @@ function aitmt_register_fallback_admin()
     add_action('wp_ajax_aitmt_fallback_save_translation', 'aitmt_fallback_ajax_save_translation');
     add_action('wp_ajax_aitmt_auto_translate_frontend', 'aitmt_fallback_ajax_auto_translate_frontend');
     add_action('wp_ajax_aitmt_dismiss_provider_pricing_notice', 'aitmt_fallback_ajax_dismiss_provider_pricing_notice');
+    add_action('wp_ajax_aitmt_test_provider_settings', 'aitmt_fallback_ajax_test_provider_settings');
     add_action('init', 'aitmt_fallback_register_rewrites');
     add_filter('request', 'aitmt_fallback_filter_language_request', 0);
     add_filter('query_vars', 'aitmt_fallback_query_vars');
     add_filter('redirect_canonical', 'aitmt_fallback_disable_language_canonical_redirect', 10, 2);
+    add_filter('get_canonical_url', 'aitmt_fallback_filter_canonical_url', 20, 2);
+    add_filter('wpseo_canonical', 'aitmt_fallback_filter_canonical_url', 20, 1);
+    add_filter('rank_math/frontend/canonical', 'aitmt_fallback_filter_canonical_url', 20, 1);
+    add_filter('seopress_titles_canonical', 'aitmt_fallback_filter_canonical_url', 20, 1);
+    add_action('wp_head', 'aitmt_fallback_render_hreflang', 2);
     add_action('template_redirect', 'aitmt_fallback_capture_route_debug', -6);
     add_action('template_redirect', 'aitmt_fallback_redirect_conflicting_language_url', -4);
     add_action('template_redirect', 'aitmt_fallback_redirect_language_home', -1);
@@ -502,7 +514,7 @@ function aitmt_fallback_enqueue_admin_assets($hook)
 function aitmt_fallback_admin_script_data()
 {
     $providers = array();
-    foreach (array('openai', 'gemini', 'grok', 'google_translate', 'deepl') as $provider) {
+    foreach (AITMT_Provider_Registry::ids() as $provider) {
         $profile = aitmt_fallback_provider_pricing_profile($provider);
         $providers[$provider] = array(
             'label' => aitmt_fallback_provider_label($provider),
@@ -515,11 +527,15 @@ function aitmt_fallback_admin_script_data()
     return array(
         'ajaxUrl' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('aitmt_provider_notice'),
+        'providerTestNonce' => wp_create_nonce('aitmt_provider_test'),
         'providers' => $providers,
         'modalTitle' => __('Provider Pricing Notice', 'ait-multilingual-translate'),
         'modalBody' => __('This provider may require a paid API account. Before translating your website, configure a free tier if available, daily quota, monthly budget, and billing alerts. AIT Multilingual Translate minimizes API usage with Translation Memory, cache reuse, duplicate detection, and small batches.', 'ait-multilingual-translate'),
         'continueText' => __('Continue', 'ait-multilingual-translate'),
         'cancelText' => __('Cancel', 'ait-multilingual-translate'),
+        'testText' => __('Test connection', 'ait-multilingual-translate'),
+        'testingText' => __('Testing connection...', 'ait-multilingual-translate'),
+        'testFailedText' => __('Provider test failed.', 'ait-multilingual-translate'),
     );
 }
 
@@ -622,12 +638,113 @@ function aitmt_fallback_ajax_dismiss_provider_pricing_notice()
     }
 
     $provider = isset($_POST['provider']) ? sanitize_key(wp_unslash((string) $_POST['provider'])) : '';
-    if (!in_array($provider, array('openai', 'gemini', 'grok', 'google_translate', 'deepl'), true)) {
+    if (!AITMT_Provider_Registry::get($provider)) {
         wp_send_json_error(array('message' => __('Invalid provider.', 'ait-multilingual-translate')), 400);
     }
 
     update_user_meta(get_current_user_id(), 'aitmt_provider_pricing_notice_' . $provider, '1');
     wp_send_json_success(array('provider' => $provider));
+}
+
+function aitmt_fallback_provider_test_options($raw_options, $provider)
+{
+    $raw_options = is_array($raw_options) ? $raw_options : array();
+    $provider = sanitize_key((string) $provider);
+    $stored = get_option('aitmt_options', array());
+    $stored = is_array($stored) ? $stored : array();
+    $schema = aitmt_fallback_provider_fields_schema();
+    $test_options = array('provider' => $provider);
+
+    if (!isset($schema[$provider])) {
+        return $test_options;
+    }
+
+    foreach ($schema[$provider]['fields'] as $field => $config) {
+        $type = isset($config['type']) ? sanitize_key((string) $config['type']) : 'text';
+        if ('secret' === $type) {
+            $test_options[$field] = aitmt_fallback_sanitize_secret($raw_options, $field, $stored);
+            continue;
+        }
+
+        $value = isset($raw_options[$field]) ? sanitize_text_field((string) $raw_options[$field]) : '';
+        if ('select' === $type && !empty($config['choices']) && !array_key_exists($value, $config['choices'])) {
+            $value = isset($stored[$field]) ? sanitize_text_field((string) $stored[$field]) : '';
+        }
+        $test_options[$field] = $value;
+    }
+
+    if (isset($raw_options['translation_mode'])) {
+        $mode = sanitize_key((string) $raw_options['translation_mode']);
+        $test_options['translation_mode'] = array_key_exists($mode, aitmt_fallback_translation_mode_options()) ? $mode : 'neutral';
+    }
+    if (isset($raw_options['custom_translation_instruction'])) {
+        $instruction = sanitize_textarea_field((string) $raw_options['custom_translation_instruction']);
+        $test_options['custom_translation_instruction'] = function_exists('mb_substr') ? mb_substr($instruction, 0, 500, 'UTF-8') : substr($instruction, 0, 500);
+    }
+
+    return $test_options;
+}
+
+function aitmt_fallback_ajax_test_provider_settings()
+{
+    check_ajax_referer('aitmt_provider_test', 'nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(array('message' => __('Permission denied.', 'ait-multilingual-translate')), 403);
+    }
+
+    $provider = isset($_POST['provider']) ? sanitize_key(wp_unslash((string) $_POST['provider'])) : '';
+    $adapter = AITMT_Provider_Registry::get($provider);
+    if (!$adapter) {
+        wp_send_json_error(array('message' => __('Invalid provider.', 'ait-multilingual-translate')), 400);
+    }
+
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each allowlisted provider field is sanitized below.
+    $raw_options = isset($_POST['aitmt_options']) && is_array($_POST['aitmt_options']) ? wp_unslash($_POST['aitmt_options']) : array();
+    $temporary_options = aitmt_fallback_provider_test_options($raw_options, $provider);
+    $source_language = isset($raw_options['source_language']) ? AITMT_Locales::normalize((string) $raw_options['source_language']) : '';
+    $source_language = $source_language ? $source_language : aitmt_fallback_source_language();
+    $target_language = isset($_POST['target_language']) ? AITMT_Locales::normalize(sanitize_text_field(wp_unslash((string) $_POST['target_language']))) : '';
+    if (!$target_language || $target_language === $source_language) {
+        $target_language = 'en' === AITMT_Locales::base($source_language) ? 'de' : 'en';
+    }
+
+    global $aitmt_provider_test_options;
+    $aitmt_provider_test_options = $temporary_options;
+    $tested_model = aitmt_fallback_provider_model($provider);
+    $started = microtime(true);
+    $result = $adapter->test_connection($source_language, $target_language);
+    $duration = round(microtime(true) - $started, 3);
+    $aitmt_provider_test_options = null;
+
+    if (is_wp_error($result)) {
+        $data = $result->get_error_data();
+        wp_send_json_error(
+            array(
+                'message' => aitmt_fallback_redact_sensitive_text($result->get_error_message()),
+                'provider' => $adapter->get_name(),
+                'model' => $tested_model,
+                'httpStatus' => is_array($data) && isset($data['status']) ? absint($data['status']) : 0,
+                'duration' => $duration,
+            ),
+            400
+        );
+    }
+
+    $translation = isset($result['aitmt-provider-test']) ? trim((string) $result['aitmt-provider-test']) : '';
+    if ('' === $translation) {
+        wp_send_json_error(array('message' => __('The provider returned no translation.', 'ait-multilingual-translate')), 502);
+    }
+
+    wp_send_json_success(
+        array(
+            'message' => __('Connection test succeeded. The settings were tested without being saved.', 'ait-multilingual-translate'),
+            'provider' => $adapter->get_name(),
+            'model' => $tested_model,
+            'translation' => $translation,
+            'duration' => $duration,
+        )
+    );
 }
 
 function aitmt_fallback_register_rewrites()
@@ -1101,14 +1218,14 @@ function aitmt_fallback_clean_current_url_for_language($language, $force_query_l
     $relative = trim(aitmt_fallback_strip_home_path($path, $home_path), '/');
     $segments = aitmt_fallback_strip_language_segment(array_values(array_filter(explode('/', $relative))));
     $options = aitmt_fallback_options();
-    $source = aitmt_fallback_source_language();
+    $default_language = aitmt_fallback_default_frontend_language();
 
-    if ('directory' === $options['url_mode'] && !empty($segments) && ($language !== $source || '1' !== $options['hide_default_language'])) {
+    if ('directory' === $options['url_mode'] && !empty($segments) && ($language !== $default_language || '1' !== $options['hide_default_language'])) {
         array_unshift($segments, $language);
         $base_url = home_url(trailingslashit(implode('/', $segments)));
     } else {
         $base_url = home_url(empty($segments) ? '/' : trailingslashit(implode('/', $segments)));
-        if ($force_query_language || $language !== $source || '1' !== $options['hide_default_language']) {
+        if ($force_query_language || $language !== $default_language || '1' !== $options['hide_default_language']) {
             $query_args['lang'] = $language;
         }
     }
@@ -1194,9 +1311,9 @@ function aitmt_fallback_redirect_language_home()
     }
 
     $language = aitmt_fallback_normalize_language((string) $language);
-    $source = aitmt_fallback_source_language();
+    $default_language = aitmt_fallback_default_frontend_language();
 
-    if (!$language || $language === $source || !in_array($language, aitmt_fallback_enabled_languages(), true)) {
+    if (!$language || $language === $default_language || !in_array($language, aitmt_fallback_enabled_languages(), true)) {
         return;
     }
 
@@ -1542,9 +1659,30 @@ function aitmt_fallback_onboarding_finish_handler()
     exit;
 }
 
+function aitmt_fallback_sanitize_secret($input, $field, $stored_options)
+{
+    $field = sanitize_key((string) $field);
+
+    if (!empty($input['clear_' . $field])) {
+        return '';
+    }
+
+    if (!array_key_exists($field, $input)) {
+        return isset($stored_options[$field]) ? (string) $stored_options[$field] : '';
+    }
+
+    $value = sanitize_text_field((string) $input[$field]);
+
+    return '' === trim($value) && isset($stored_options[$field])
+        ? (string) $stored_options[$field]
+        : $value;
+}
+
 function aitmt_fallback_sanitize($input)
 {
     $input = is_array($input) ? $input : array();
+    $stored_options = get_option('aitmt_options', array());
+    $stored_options = is_array($stored_options) ? $stored_options : array();
     $languages = array();
 
     if (!empty($input['enabled_languages'])) {
@@ -1553,8 +1691,7 @@ function aitmt_fallback_sanitize($input)
             : explode(',', (string) $input['enabled_languages']);
 
         foreach ($raw_languages as $language) {
-            $language = strtolower(trim(str_replace('_', '-', (string) $language)));
-            $language = sanitize_key(strtok($language, '-'));
+            $language = AITMT_Locales::normalize((string) $language);
 
             if ($language) {
                 $languages[] = $language;
@@ -1562,11 +1699,12 @@ function aitmt_fallback_sanitize($input)
         }
     }
 
-    $source_language = empty($input['source_language']) ? '' : strtolower((string) $input['source_language']);
-    $source_language = 'auto' === $source_language ? '' : sanitize_key($source_language);
+    $source_language = empty($input['source_language']) ? '' : AITMT_Locales::normalize((string) $input['source_language']);
+    $source_language = 'auto' === strtolower((string) ($input['source_language'] ?? '')) ? '' : $source_language;
+    $default_frontend_language = empty($input['default_frontend_language']) ? '' : AITMT_Locales::normalize((string) $input['default_frontend_language']);
     $url_mode = isset($input['url_mode']) && 'query' === $input['url_mode'] ? 'query' : 'directory';
     $admin_mode = isset($input['admin_mode']) && 'advanced' === sanitize_key((string) $input['admin_mode']) ? 'advanced' : 'basic';
-    $allowed_providers = array('openai', 'gemini', 'grok', 'google_translate', 'deepl');
+    $allowed_providers = AITMT_Provider_Registry::ids();
     $provider = isset($input['provider']) ? sanitize_key((string) $input['provider']) : 'openai';
     $provider = in_array($provider, $allowed_providers, true) ? $provider : 'openai';
     $selector_style = isset($input['selector_style']) && 'list' === $input['selector_style'] ? 'list' : 'dropdown';
@@ -1604,23 +1742,43 @@ function aitmt_fallback_sanitize($input)
     $runtime_excluded_paths = function_exists('mb_substr') ? mb_substr($runtime_excluded_paths, 0, 4000, 'UTF-8') : substr($runtime_excluded_paths, 0, 4000);
     $runtime_excluded_selectors = empty($input['runtime_excluded_selectors']) ? '' : sanitize_textarea_field((string) $input['runtime_excluded_selectors']);
     $runtime_excluded_selectors = function_exists('mb_substr') ? mb_substr($runtime_excluded_selectors, 0, 2000, 'UTF-8') : substr($runtime_excluded_selectors, 0, 2000);
+    $selector_validation = AITMT_Protected_Content::validate_selectors($runtime_excluded_selectors);
+    $runtime_excluded_selectors = implode(', ', $selector_validation['valid']);
+    update_option('aitmt_invalid_runtime_selectors', $selector_validation['invalid'], false);
     $runtime_excluded_source_types = empty($input['runtime_excluded_source_types']) ? '' : sanitize_textarea_field((string) $input['runtime_excluded_source_types']);
     $runtime_excluded_source_types = function_exists('mb_substr') ? mb_substr($runtime_excluded_source_types, 0, 1000, 'UTF-8') : substr($runtime_excluded_source_types, 0, 1000);
 
     return array(
         'source_language' => $source_language,
+        'default_frontend_language' => $default_frontend_language,
         'enabled_languages' => array_values(array_unique($languages)),
         'admin_mode' => $admin_mode,
         'provider' => $provider,
-        'openai_api_key' => empty($input['openai_api_key']) ? '' : sanitize_text_field((string) $input['openai_api_key']),
+        'openai_api_key' => aitmt_fallback_sanitize_secret($input, 'openai_api_key', $stored_options),
         'openai_model' => empty($input['openai_model']) ? 'gpt-4o-mini' : sanitize_text_field((string) $input['openai_model']),
-        'gemini_api_key' => empty($input['gemini_api_key']) ? '' : sanitize_text_field((string) $input['gemini_api_key']),
+        'gemini_api_key' => aitmt_fallback_sanitize_secret($input, 'gemini_api_key', $stored_options),
         'gemini_model' => empty($input['gemini_model']) ? 'gemini-2.5-flash' : sanitize_text_field((string) $input['gemini_model']),
-        'grok_api_key' => empty($input['grok_api_key']) ? '' : sanitize_text_field((string) $input['grok_api_key']),
+        'grok_api_key' => aitmt_fallback_sanitize_secret($input, 'grok_api_key', $stored_options),
         'grok_model' => empty($input['grok_model']) ? 'grok-3-mini' : sanitize_text_field((string) $input['grok_model']),
-        'google_translate_api_key' => empty($input['google_translate_api_key']) ? '' : sanitize_text_field((string) $input['google_translate_api_key']),
-        'deepl_api_key' => empty($input['deepl_api_key']) ? '' : sanitize_text_field((string) $input['deepl_api_key']),
+        'google_translate_api_key' => aitmt_fallback_sanitize_secret($input, 'google_translate_api_key', $stored_options),
+        'deepl_api_key' => aitmt_fallback_sanitize_secret($input, 'deepl_api_key', $stored_options),
         'deepl_plan' => $deepl_plan,
+        'claude_api_key' => aitmt_fallback_sanitize_secret($input, 'claude_api_key', $stored_options),
+        'claude_model' => empty($input['claude_model']) ? 'claude-haiku-4-5-20251001' : sanitize_text_field((string) $input['claude_model']),
+        'yandex_translate_api_key' => aitmt_fallback_sanitize_secret($input, 'yandex_translate_api_key', $stored_options),
+        'yandex_translate_folder_id' => empty($input['yandex_translate_folder_id']) ? '' : sanitize_text_field((string) $input['yandex_translate_folder_id']),
+        'yandexgpt_api_key' => aitmt_fallback_sanitize_secret($input, 'yandexgpt_api_key', $stored_options),
+        'yandexgpt_folder_id' => empty($input['yandexgpt_folder_id']) ? '' : sanitize_text_field((string) $input['yandexgpt_folder_id']),
+        'yandexgpt_model' => empty($input['yandexgpt_model']) ? 'yandexgpt-lite/latest' : sanitize_text_field((string) $input['yandexgpt_model']),
+        'mistral_api_key' => aitmt_fallback_sanitize_secret($input, 'mistral_api_key', $stored_options),
+        'mistral_model' => empty($input['mistral_model']) ? 'mistral-small-latest' : sanitize_text_field((string) $input['mistral_model']),
+        'deepseek_api_key' => aitmt_fallback_sanitize_secret($input, 'deepseek_api_key', $stored_options),
+        'deepseek_model' => empty($input['deepseek_model']) ? 'deepseek-v4-flash' : sanitize_text_field((string) $input['deepseek_model']),
+        'qwen_api_key' => aitmt_fallback_sanitize_secret($input, 'qwen_api_key', $stored_options),
+        'qwen_model' => empty($input['qwen_model']) ? 'qwen3.7-plus' : sanitize_text_field((string) $input['qwen_model']),
+        'qwen_region' => isset($input['qwen_region']) && in_array(sanitize_key((string) $input['qwen_region']), array('us', 'singapore', 'china'), true) ? sanitize_key((string) $input['qwen_region']) : 'us',
+        'baidu_api_key' => aitmt_fallback_sanitize_secret($input, 'baidu_api_key', $stored_options),
+        'baidu_model' => empty($input['baidu_model']) ? 'ernie-5.0' : sanitize_text_field((string) $input['baidu_model']),
         'quota_daily_chars' => $daily_limit,
         'quota_monthly_chars' => $monthly_limit,
         'max_chars_per_request' => $max_chars_per_request,
@@ -1668,7 +1826,7 @@ function aitmt_fallback_sanitize($input)
 
 function aitmt_fallback_languages()
 {
-    return array(
+    $languages = array(
         'af' => 'Afrikaans',
         'sq' => 'Albanian',
         'am' => 'Amharic',
@@ -1774,12 +1932,73 @@ function aitmt_fallback_languages()
         'yo' => 'Yoruba',
         'zu' => 'Zulu',
     );
+
+    foreach (AITMT_Locales::regional_variants() as $locale => $metadata) {
+        $languages[$locale] = $metadata['english_name'];
+    }
+
+    return $languages;
+}
+
+/**
+ * Keep canonical URLs on the active language without changing the underlying
+ * WordPress object URL.
+ *
+ * @param string       $canonical Canonical URL.
+ * @param WP_Post|null $post      Optional post object from core.
+ * @return string
+ */
+function aitmt_fallback_filter_canonical_url($canonical, $post = null)
+{
+    unset($post);
+
+    if (!is_string($canonical) || '' === $canonical || is_admin()) {
+        return $canonical;
+    }
+
+    $language = aitmt_fallback_current_language();
+    if (!$language || !in_array($language, aitmt_fallback_enabled_languages(), true)) {
+        return $canonical;
+    }
+
+    return aitmt_fallback_apply_language_to_url($canonical, $language);
+}
+
+/**
+ * Render exact locale alternates and a default-language fallback.
+ */
+function aitmt_fallback_render_hreflang()
+{
+    if (is_admin() || is_feed() || is_robots() || is_trackback() || aitmt_fallback_is_unsafe_page_load_request()) {
+        return;
+    }
+
+    $seen = array();
+    foreach (aitmt_fallback_enabled_languages() as $language) {
+        $language = aitmt_fallback_normalize_language($language);
+        if (!$language || isset($seen[$language])) {
+            continue;
+        }
+
+        $seen[$language] = true;
+        printf(
+            "<link rel=\"alternate\" hreflang=\"%1\$s\" href=\"%2\$s\" />\n",
+            esc_attr($language),
+            esc_url(aitmt_fallback_language_url($language))
+        );
+    }
+
+    printf(
+        "<link rel=\"alternate\" hreflang=\"x-default\" href=\"%s\" />\n",
+        esc_url(aitmt_fallback_language_url(aitmt_fallback_default_frontend_language()))
+    );
 }
 
 function aitmt_fallback_default_options()
 {
     return array(
         'source_language' => '',
+        'default_frontend_language' => '',
         'enabled_languages' => array(),
         'admin_mode' => 'basic',
         'provider' => 'openai',
@@ -1792,6 +2011,22 @@ function aitmt_fallback_default_options()
         'google_translate_api_key' => '',
         'deepl_api_key' => '',
         'deepl_plan' => 'free',
+        'claude_api_key' => '',
+        'claude_model' => 'claude-haiku-4-5-20251001',
+        'yandex_translate_api_key' => '',
+        'yandex_translate_folder_id' => '',
+        'yandexgpt_api_key' => '',
+        'yandexgpt_folder_id' => '',
+        'yandexgpt_model' => 'yandexgpt-lite/latest',
+        'mistral_api_key' => '',
+        'mistral_model' => 'mistral-small-latest',
+        'deepseek_api_key' => '',
+        'deepseek_model' => 'deepseek-v4-flash',
+        'qwen_api_key' => '',
+        'qwen_model' => 'qwen3.7-plus',
+        'qwen_region' => 'us',
+        'baidu_api_key' => '',
+        'baidu_model' => 'ernie-5.0',
         'quota_daily_chars' => 5000,
         'quota_monthly_chars' => 50000,
         'max_chars_per_request' => 2000,
@@ -1813,7 +2048,7 @@ function aitmt_fallback_default_options()
         'runtime_min_text_length' => 3,
         'runtime_max_text_length' => 800,
         'runtime_excluded_paths' => "/wp-json/\n/feed/",
-        'runtime_excluded_selectors' => '.notranslate, [translate="no"], [data-aitmt-no-translate]',
+        'runtime_excluded_selectors' => '.notranslate, [translate="no"], [data-aitmt-no-translate], [data-no-translate], [data-ai-translate-ignore]',
         'runtime_excluded_source_types' => '',
         'runtime_translate_woocommerce_private' => '0',
         'scan_on_save' => '0',
@@ -1861,12 +2096,18 @@ function aitmt_fallback_safe_api_defaults()
 
 function aitmt_fallback_options()
 {
+    global $aitmt_provider_test_options;
+
     $options = get_option('aitmt_options', array());
     if (!is_array($options)) {
         $options = array();
     }
 
     $options = wp_parse_args($options, aitmt_fallback_default_options());
+
+    if (is_array($aitmt_provider_test_options) && !empty($aitmt_provider_test_options)) {
+        $options = array_merge($options, $aitmt_provider_test_options);
+    }
 
     if (!is_array($options['enabled_languages'])) {
         $options['enabled_languages'] = array_filter(array_map('trim', explode(',', (string) $options['enabled_languages'])));
@@ -1880,81 +2121,217 @@ function aitmt_fallback_active_provider()
     $options = aitmt_fallback_options();
     $provider = isset($options['provider']) ? sanitize_key((string) $options['provider']) : 'openai';
 
-    return in_array($provider, array('openai', 'gemini', 'grok', 'google_translate', 'deepl'), true) ? $provider : 'openai';
+    return AITMT_Provider_Registry::get($provider) ? $provider : 'openai';
 }
 
 function aitmt_fallback_provider_label($provider = '')
 {
     $provider = $provider ? sanitize_key($provider) : aitmt_fallback_active_provider();
+    $adapter = AITMT_Provider_Registry::get($provider);
 
-    if ('gemini' === $provider) {
-        return 'Gemini';
-    }
-
-    if ('grok' === $provider) {
-        return 'Grok / xAI';
-    }
-
-    if ('google_translate' === $provider) {
-        return 'Google Translate';
-    }
-
-    if ('deepl' === $provider) {
-        return 'DeepL';
-    }
-
-    return 'OpenAI';
+    return $adapter ? $adapter->get_name() : 'OpenAI';
 }
 
 function aitmt_fallback_provider_catalog()
 {
+    $catalog = array();
+
+    foreach (AITMT_Provider_Registry::all() as $provider_id => $adapter) {
+        $catalog[$provider_id] = array(
+            'label' => $adapter->get_name(),
+            'status' => 'active',
+            'badges' => $adapter->get_badges(),
+        );
+    }
+
+    return $catalog;
+}
+
+function aitmt_fallback_provider_fields_schema()
+{
     return array(
         'openai' => array(
-            'label' => 'OpenAI',
-            'status' => 'active',
-            'badges' => array('Tone of Voice', 'SEO Mode', 'Fast', 'Cheap', 'HTML Aware', 'Batch Support'),
+            'fields' => array(
+                'openai_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'openai_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
         ),
         'gemini' => array(
-            'label' => 'Gemini',
-            'status' => 'active',
-            'badges' => array('Tone of Voice', 'SEO Mode', 'Flash', 'Cheap', 'HTML Aware', 'Batch Support'),
+            'fields' => array(
+                'gemini_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'gemini_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
         ),
         'grok' => array(
-            'label' => 'Grok / xAI',
-            'status' => 'active',
-            'badges' => array('Tone of Voice', 'SEO Mode', 'HTML Aware', 'Batch Support'),
+            'fields' => array(
+                'grok_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'grok_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
         ),
         'google_translate' => array(
-            'label' => 'Google Translate',
-            'status' => 'active',
-            'badges' => array('Fast', 'Batch Support'),
+            'fields' => array(
+                'google_translate_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+            ),
         ),
         'deepl' => array(
-            'label' => 'DeepL',
-            'status' => 'active',
-            'badges' => array('Fast', 'Batch Support'),
+            'fields' => array(
+                'deepl_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'deepl_plan' => array(
+                    'type' => 'select',
+                    'label' => __('Endpoint plan', 'ait-multilingual-translate'),
+                    'choices' => array(
+                        'free' => __('DeepL API Free', 'ait-multilingual-translate'),
+                        'pro' => __('DeepL API Pro', 'ait-multilingual-translate'),
+                    ),
+                ),
+            ),
         ),
         'claude' => array(
-            'label' => 'Claude',
-            'status' => 'planned',
-            'badges' => array('Tone of Voice', 'SEO Mode', 'HTML Aware'),
+            'fields' => array(
+                'claude_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'claude_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
         ),
         'yandex_translate' => array(
-            'label' => 'Yandex Translate',
-            'status' => 'planned',
-            'badges' => array('Fast'),
+            'fields' => array(
+                'yandex_translate_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'yandex_translate_folder_id' => array('type' => 'text', 'label' => __('Folder ID', 'ait-multilingual-translate')),
+            ),
         ),
         'yandexgpt' => array(
-            'label' => 'YandexGPT / Alice',
-            'status' => 'planned',
-            'badges' => array('Tone of Voice', 'SEO Mode'),
+            'fields' => array(
+                'yandexgpt_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'yandexgpt_folder_id' => array('type' => 'text', 'label' => __('Folder ID', 'ait-multilingual-translate')),
+                'yandexgpt_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
         ),
-        'more' => array(
-            'label' => 'More providers',
-            'status' => 'planned',
-            'badges' => array('Mistral', 'DeepSeek', 'Qwen', 'Moonshot AI', 'Baidu ERNIE', 'Cohere', 'Together AI', 'OpenRouter'),
+        'mistral' => array(
+            'fields' => array(
+                'mistral_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'mistral_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
+        ),
+        'deepseek' => array(
+            'fields' => array(
+                'deepseek_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'deepseek_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
+        ),
+        'qwen' => array(
+            'fields' => array(
+                'qwen_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'qwen_region' => array(
+                    'type' => 'select',
+                    'label' => __('API region', 'ait-multilingual-translate'),
+                    'choices' => array(
+                        'us' => __('United States', 'ait-multilingual-translate'),
+                        'singapore' => __('Singapore / international', 'ait-multilingual-translate'),
+                        'china' => __('China', 'ait-multilingual-translate'),
+                    ),
+                ),
+                'qwen_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
+        ),
+        'baidu' => array(
+            'fields' => array(
+                'baidu_api_key' => array('type' => 'secret', 'label' => __('API key', 'ait-multilingual-translate')),
+                'baidu_model' => array('type' => 'model', 'label' => __('Model', 'ait-multilingual-translate')),
+            ),
         ),
     );
+}
+
+function aitmt_fallback_provider_field_provider($field)
+{
+    foreach (aitmt_fallback_provider_fields_schema() as $provider => $schema) {
+        if (isset($schema['fields'][$field])) {
+            return $provider;
+        }
+    }
+
+    return '';
+}
+
+function aitmt_fallback_render_provider_fields($options, $compact = false)
+{
+    $options = is_array($options) ? $options : aitmt_fallback_options();
+    $stored_options = get_option('aitmt_options', array());
+    $stored_options = is_array($stored_options) ? $stored_options : array();
+    $target_languages = aitmt_fallback_enabled_languages();
+    $source_language = aitmt_fallback_source_language();
+    $target_language = '';
+
+    foreach ($target_languages as $candidate) {
+        if (AITMT_Locales::normalize($candidate) !== $source_language) {
+            $target_language = AITMT_Locales::normalize($candidate);
+            break;
+        }
+    }
+    if (!$target_language) {
+        $target_language = 'en' === AITMT_Locales::base($source_language) ? 'de' : 'en';
+    }
+    ?>
+    <div class="aitmt-provider-settings <?php echo $compact ? 'is-compact' : ''; ?>">
+        <?php foreach (aitmt_fallback_provider_fields_schema() as $provider => $schema) : ?>
+            <?php
+            $adapter = AITMT_Provider_Registry::get($provider);
+            if (!$adapter) {
+                continue;
+            }
+            $models = $adapter->get_available_models();
+            ?>
+            <details class="aitmt-provider-settings-panel" data-aitmt-provider-panel="<?php echo esc_attr($provider); ?>" <?php echo $provider === $options['provider'] ? 'open' : ''; ?>>
+                <summary><?php echo esc_html($adapter->get_name()); ?></summary>
+                <div class="aitmt-provider-settings-fields">
+                    <?php foreach ($schema['fields'] as $field => $config) : ?>
+                        <?php
+                        $type = isset($config['type']) ? sanitize_key((string) $config['type']) : 'text';
+                        $value = isset($options[$field]) ? (string) $options[$field] : '';
+                        $input_id = 'aitmt-provider-field-' . sanitize_html_class($field);
+                        ?>
+                        <label for="<?php echo esc_attr($input_id); ?>">
+                            <span><?php echo esc_html($config['label']); ?></span>
+                            <?php if ('select' === $type) : ?>
+                                <select id="<?php echo esc_attr($input_id); ?>" name="aitmt_options[<?php echo esc_attr($field); ?>]">
+                                    <?php foreach ((array) $config['choices'] as $choice => $choice_label) : ?>
+                                        <option value="<?php echo esc_attr($choice); ?>" <?php selected($value, $choice); ?>><?php echo esc_html($choice_label); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            <?php elseif ('secret' === $type) : ?>
+                                <input id="<?php echo esc_attr($input_id); ?>" type="password" autocomplete="new-password" name="aitmt_options[<?php echo esc_attr($field); ?>]" value="" placeholder="<?php echo esc_attr(aitmt_fallback_provider_key($provider) ? __('Configured - enter a new value to replace it', 'ait-multilingual-translate') : __('Not configured', 'ait-multilingual-translate')); ?>">
+                                <?php if (!empty($stored_options[$field])) : ?>
+                                    <span class="aitmt-provider-clear-secret"><input type="checkbox" name="aitmt_options[clear_<?php echo esc_attr($field); ?>]" value="1"> <?php esc_html_e('Clear saved key', 'ait-multilingual-translate'); ?></span>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <input id="<?php echo esc_attr($input_id); ?>" type="text" name="aitmt_options[<?php echo esc_attr($field); ?>]" value="<?php echo esc_attr($value); ?>" <?php echo 'model' === $type && $models ? 'list="' . esc_attr($input_id . '-models') . '"' : ''; ?>>
+                                <?php if ('model' === $type && $models) : ?>
+                                    <datalist id="<?php echo esc_attr($input_id . '-models'); ?>">
+                                        <?php foreach ($models as $model) : ?>
+                                            <option value="<?php echo esc_attr($model); ?>"></option>
+                                        <?php endforeach; ?>
+                                    </datalist>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="aitmt-provider-test-row">
+                    <label>
+                        <span><?php esc_html_e('Test target language', 'ait-multilingual-translate'); ?></span>
+                        <select data-aitmt-provider-test-language>
+                            <?php foreach (aitmt_fallback_languages() as $language_code => $language_label) : ?>
+                                <option value="<?php echo esc_attr($language_code); ?>" <?php selected($target_language, $language_code); ?>><?php echo esc_html($language_label . ' (' . strtoupper($language_code) . ')'); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <button class="button" type="button" data-aitmt-provider-test="<?php echo esc_attr($provider); ?>"><?php esc_html_e('Test connection', 'ait-multilingual-translate'); ?></button>
+                    <span class="aitmt-provider-test-result" role="status" aria-live="polite"></span>
+                </div>
+            </details>
+        <?php endforeach; ?>
+        <p class="description"><?php esc_html_e('Keys are never printed back into the page. Leave a key field empty to keep the saved value, or use Clear saved key to remove it.', 'ait-multilingual-translate'); ?></p>
+    </div>
+    <?php
 }
 
 function aitmt_fallback_provider_pricing_profiles()
@@ -2044,6 +2421,118 @@ function aitmt_fallback_provider_pricing_profiles()
                 'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://www.deepl.com/pro-api'),
                 'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://www.deepl.com/account/usage'),
                 'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://www.deepl.com/account/usage'),
+            ),
+        ),
+        'claude' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('Anthropic API usage is billed by your Anthropic account. Start with a Haiku model and a small workspace spending limit.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Use the configured Haiku model for initial tests', 'ait-multilingual-translate'),
+                __('Set a workspace spending limit before bulk translation', 'ait-multilingual-translate'),
+                __('Keep batches small until provider limits are confirmed', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://platform.claude.com/docs/en/api/overview'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://www.anthropic.com/pricing#api'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://platform.claude.com/settings/limits'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://platform.claude.com/settings/limits'),
+            ),
+        ),
+        'yandex_translate' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('Yandex Cloud Translate usage depends on your Yandex Cloud billing account and quotas.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Use a dedicated service account and folder', 'ait-multilingual-translate'),
+                __('Set provider-side quotas before processing a large queue', 'ait-multilingual-translate'),
+                __('Test with one small manual batch first', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/translate/'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/translate/pricing'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/translate/concepts/limits'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/billing/'),
+            ),
+        ),
+        'yandexgpt' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('YandexGPT usage depends on your Yandex Cloud Foundation Models billing account and quotas.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Use the lite model while testing', 'ait-multilingual-translate'),
+                __('Set provider-side quotas and billing notifications', 'ait-multilingual-translate'),
+                __('Use Translation Memory and small queue batches', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/foundation-models/'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/foundation-models/pricing'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/foundation-models/concepts/limits'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://yandex.cloud/en/docs/billing/'),
+            ),
+        ),
+        'mistral' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('Mistral API usage is billed according to the model and account plan selected in La Plateforme.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Use mistral-small-latest for initial translation tests', 'ait-multilingual-translate'),
+                __('Configure provider-side usage controls before bulk translation', 'ait-multilingual-translate'),
+                __('Keep queue batches small until limits are confirmed', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://docs.mistral.ai/api/'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://mistral.ai/pricing'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://console.mistral.ai/'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://console.mistral.ai/'),
+            ),
+        ),
+        'deepseek' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('DeepSeek API usage is charged to your DeepSeek platform balance according to the selected model.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Use the Flash model for initial tests', 'ait-multilingual-translate'),
+                __('Add only a small prepaid balance while testing', 'ait-multilingual-translate'),
+                __('Process a small manual queue batch before Translate All', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://api-docs.deepseek.com/api/deepseek-api/'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://api-docs.deepseek.com/quick_start/pricing'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://platform.deepseek.com/'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://platform.deepseek.com/usage'),
+            ),
+        ),
+        'qwen' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('Alibaba Cloud Model Studio usage and availability depend on the selected region, model, and account plan.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Choose the correct Model Studio region before creating a key', 'ait-multilingual-translate'),
+                __('Use the Flash model for initial tests where available', 'ait-multilingual-translate'),
+                __('Configure billing alerts in Alibaba Cloud before bulk translation', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://www.alibabacloud.com/help/en/model-studio/qwen-api-reference'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://www.alibabacloud.com/help/en/model-studio/model-pricing'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://modelstudio.console.alibabacloud.com/'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://billing-cost.console.aliyun.com/'),
+            ),
+        ),
+        'baidu' => array(
+            'badge' => 'usage',
+            'badge_text' => __('Usage Based', 'ait-multilingual-translate'),
+            'summary' => __('Baidu AI Cloud Qianfan usage depends on the selected ERNIE model and your cloud account billing configuration.', 'ait-multilingual-translate'),
+            'recommendations' => array(
+                __('Confirm Qianfan access and regional availability first', 'ait-multilingual-translate'),
+                __('Configure cloud account quotas or alerts before bulk translation', 'ait-multilingual-translate'),
+                __('Run a single provider test before queue processing', 'ait-multilingual-translate'),
+            ),
+            'links' => array(
+                'docs' => array('label' => __('Documentation', 'ait-multilingual-translate'), 'url' => 'https://intl.cloud.baidu.com/en/doc/qianfan/s/3m7of64lb-intl-en'),
+                'pricing' => array('label' => __('Pricing', 'ait-multilingual-translate'), 'url' => 'https://intl.cloud.baidu.com/product/wenxinworkshop'),
+                'quota' => array('label' => __('Quota settings', 'ait-multilingual-translate'), 'url' => 'https://console.bce.baidu.com/qianfan/'),
+                'budget' => array('label' => __('Budget settings', 'ait-multilingual-translate'), 'url' => 'https://console.bce.baidu.com/finance/'),
             ),
         ),
     );
@@ -2184,73 +2673,86 @@ function aitmt_fallback_render_cost_estimator_panel($options = array())
 function aitmt_fallback_provider_supports_tone($provider = '')
 {
     $provider = $provider ? sanitize_key($provider) : aitmt_fallback_active_provider();
+    $adapter = AITMT_Provider_Registry::get($provider);
 
-    return in_array($provider, array('openai', 'gemini', 'grok'), true);
+    return $adapter ? $adapter->supports_tone() : false;
 }
 
 function aitmt_fallback_provider_key($provider = '')
 {
     $options = aitmt_fallback_options();
     $provider = $provider ? sanitize_key($provider) : aitmt_fallback_active_provider();
+    $map = array(
+        'openai' => array('AITMT_OPENAI_API_KEY', 'openai_api_key'),
+        'gemini' => array('AITMT_GEMINI_API_KEY', 'gemini_api_key'),
+        'grok' => array('AITMT_GROK_API_KEY', 'grok_api_key'),
+        'google_translate' => array('AITMT_GOOGLE_TRANSLATE_API_KEY', 'google_translate_api_key'),
+        'deepl' => array('AITMT_DEEPL_API_KEY', 'deepl_api_key'),
+        'claude' => array('AITMT_CLAUDE_API_KEY', 'claude_api_key'),
+        'yandex_translate' => array('AITMT_YANDEX_TRANSLATE_API_KEY', 'yandex_translate_api_key'),
+        'yandexgpt' => array('AITMT_YANDEXGPT_API_KEY', 'yandexgpt_api_key'),
+        'mistral' => array('AITMT_MISTRAL_API_KEY', 'mistral_api_key'),
+        'deepseek' => array('AITMT_DEEPSEEK_API_KEY', 'deepseek_api_key'),
+        'qwen' => array('AITMT_QWEN_API_KEY', 'qwen_api_key'),
+        'baidu' => array('AITMT_BAIDU_API_KEY', 'baidu_api_key'),
+    );
 
-    if ('gemini' === $provider) {
-        return defined('AITMT_GEMINI_API_KEY') && AITMT_GEMINI_API_KEY ? AITMT_GEMINI_API_KEY : $options['gemini_api_key'];
+    if (!isset($map[$provider])) {
+        return '';
     }
 
-    if ('grok' === $provider) {
-        return defined('AITMT_GROK_API_KEY') && AITMT_GROK_API_KEY ? AITMT_GROK_API_KEY : $options['grok_api_key'];
+    list($constant, $option_key) = $map[$provider];
+    if (defined($constant) && constant($constant)) {
+        return (string) constant($constant);
     }
 
-    if ('google_translate' === $provider) {
-        return defined('AITMT_GOOGLE_TRANSLATE_API_KEY') && AITMT_GOOGLE_TRANSLATE_API_KEY ? AITMT_GOOGLE_TRANSLATE_API_KEY : $options['google_translate_api_key'];
+    $environment = getenv($constant);
+    if (false !== $environment && '' !== trim((string) $environment)) {
+        return sanitize_text_field((string) $environment);
     }
 
-    if ('deepl' === $provider) {
-        return defined('AITMT_DEEPL_API_KEY') && AITMT_DEEPL_API_KEY ? AITMT_DEEPL_API_KEY : $options['deepl_api_key'];
-    }
-
-    return defined('AITMT_OPENAI_API_KEY') && AITMT_OPENAI_API_KEY ? AITMT_OPENAI_API_KEY : $options['openai_api_key'];
+    return isset($options[$option_key]) ? (string) $options[$option_key] : '';
 }
 
 function aitmt_fallback_provider_key_source($provider = '')
 {
     $provider = $provider ? sanitize_key($provider) : aitmt_fallback_active_provider();
+    $constant = 'AITMT_' . strtoupper($provider) . '_API_KEY';
+    $constant = 'GOOGLE_TRANSLATE' === strtoupper($provider) ? 'AITMT_GOOGLE_TRANSLATE_API_KEY' : $constant;
 
-    if ('gemini' === $provider && defined('AITMT_GEMINI_API_KEY') && AITMT_GEMINI_API_KEY) {
+    if (defined($constant) && constant($constant)) {
         return 'wp-config.php constant';
     }
 
-    if ('grok' === $provider && defined('AITMT_GROK_API_KEY') && AITMT_GROK_API_KEY) {
-        return 'wp-config.php constant';
+    $environment = getenv($constant);
+
+    return false !== $environment && '' !== trim((string) $environment) ? 'environment variable' : 'plugin settings';
+}
+
+function aitmt_fallback_provider_setting($provider, $setting, $default = '')
+{
+    $provider = sanitize_key((string) $provider);
+    $setting = sanitize_key((string) $setting);
+    $options = aitmt_fallback_options();
+    $key = $provider . '_' . $setting;
+    $constant = 'AITMT_' . strtoupper($provider . '_' . $setting);
+
+    if (defined($constant) && '' !== trim((string) constant($constant))) {
+        return (string) constant($constant);
     }
 
-    if ('google_translate' === $provider && defined('AITMT_GOOGLE_TRANSLATE_API_KEY') && AITMT_GOOGLE_TRANSLATE_API_KEY) {
-        return 'wp-config.php constant';
+    $environment = getenv($constant);
+    if (false !== $environment && '' !== trim((string) $environment)) {
+        return sanitize_text_field((string) $environment);
     }
 
-    if ('deepl' === $provider && defined('AITMT_DEEPL_API_KEY') && AITMT_DEEPL_API_KEY) {
-        return 'wp-config.php constant';
-    }
-
-    if ('openai' === $provider && defined('AITMT_OPENAI_API_KEY') && AITMT_OPENAI_API_KEY) {
-        return 'wp-config.php constant';
-    }
-
-    return 'plugin settings';
+    return isset($options[$key]) && '' !== trim((string) $options[$key]) ? (string) $options[$key] : $default;
 }
 
 function aitmt_fallback_provider_model($provider = '')
 {
     $options = aitmt_fallback_options();
     $provider = $provider ? sanitize_key($provider) : aitmt_fallback_active_provider();
-
-    if ('gemini' === $provider) {
-        return empty($options['gemini_model']) ? 'gemini-2.5-flash' : $options['gemini_model'];
-    }
-
-    if ('grok' === $provider) {
-        return empty($options['grok_model']) ? 'grok-3-mini' : $options['grok_model'];
-    }
 
     if ('google_translate' === $provider) {
         return 'Cloud Translation Basic v2';
@@ -2260,7 +2762,28 @@ function aitmt_fallback_provider_model($provider = '')
         return 'DeepL API ' . ('pro' === $options['deepl_plan'] ? 'api.deepl.com' : 'api-free.deepl.com');
     }
 
-    return empty($options['openai_model']) ? 'gpt-4o-mini' : $options['openai_model'];
+    $adapter = AITMT_Provider_Registry::get($provider);
+    $default = $adapter ? $adapter->get_default_model() : 'gpt-4o-mini';
+    $model_key = $provider . '_model';
+
+    return empty($options[$model_key]) ? $default : sanitize_text_field((string) $options[$model_key]);
+}
+
+function aitmt_fallback_provider_timeout($provider = '', $default = 60)
+{
+    $provider = $provider ? sanitize_key((string) $provider) : aitmt_fallback_active_provider();
+    $adapter = AITMT_Provider_Registry::get($provider);
+
+    return $adapter ? $adapter->get_timeout() : max(5, absint($default));
+}
+
+function aitmt_fallback_provider_batch_limit($provider = '', $configured_limit = 40)
+{
+    $provider = $provider ? sanitize_key((string) $provider) : aitmt_fallback_active_provider();
+    $adapter = AITMT_Provider_Registry::get($provider);
+    $configured_limit = max(1, min(100, absint($configured_limit)));
+
+    return $adapter ? min($configured_limit, $adapter->get_max_batch_size()) : $configured_limit;
 }
 
 function aitmt_fallback_quality_mode_options()
@@ -2301,6 +2824,36 @@ function aitmt_fallback_recommended_provider_model($provider, $quality = '')
             'cheap' => 'grok-3-mini',
             'balanced' => 'grok-3-mini',
             'premium' => 'grok-4',
+        ),
+        'claude' => array(
+            'cheap' => 'claude-haiku-4-5-20251001',
+            'balanced' => 'claude-haiku-4-5-20251001',
+            'premium' => 'claude-haiku-4-5-20251001',
+        ),
+        'mistral' => array(
+            'cheap' => 'mistral-small-latest',
+            'balanced' => 'mistral-small-latest',
+            'premium' => 'mistral-small-latest',
+        ),
+        'deepseek' => array(
+            'cheap' => 'deepseek-v4-flash',
+            'balanced' => 'deepseek-v4-flash',
+            'premium' => 'deepseek-v4-pro',
+        ),
+        'qwen' => array(
+            'cheap' => 'qwen3.6-flash',
+            'balanced' => 'qwen3.7-plus',
+            'premium' => 'qwen3.7-max',
+        ),
+        'baidu' => array(
+            'cheap' => 'ernie-5.0',
+            'balanced' => 'ernie-5.0',
+            'premium' => 'ernie-5.0',
+        ),
+        'yandexgpt' => array(
+            'cheap' => 'yandexgpt-lite/latest',
+            'balanced' => 'yandexgpt/latest',
+            'premium' => 'yandexgpt/latest',
         ),
     );
 
@@ -2422,17 +2975,10 @@ function aitmt_fallback_translate_with_provider($segments, $source_language, $ta
 
         return $quota_check;
     }
-    if ('gemini' === $provider) {
-        $result = aitmt_fallback_gemini_translate_batch($segments_for_provider, $source_language, $target_language);
-    } elseif ('grok' === $provider) {
-        $result = aitmt_fallback_grok_translate_batch($segments_for_provider, $source_language, $target_language);
-    } elseif ('google_translate' === $provider) {
-        $result = aitmt_fallback_google_translate_batch($segments_for_provider, $source_language, $target_language);
-    } elseif ('deepl' === $provider) {
-        $result = aitmt_fallback_deepl_translate_batch($segments_for_provider, $source_language, $target_language);
-    } else {
-        $result = aitmt_fallback_openai_translate_batch($segments_for_provider, $source_language, $target_language);
-    }
+    $adapter = AITMT_Provider_Registry::get($provider);
+    $result = $adapter
+        ? $adapter->translate_batch($segments_for_provider, $source_language, $target_language)
+        : new WP_Error('aitmt_provider_unavailable', 'The selected translation provider is not available.');
 
     if (!is_wp_error($result)) {
         $result = aitmt_fallback_restore_deduped_translations((array) $result, $deduped['map']);
@@ -2793,10 +3339,39 @@ function aitmt_fallback_set_provider_cooldown($provider, $seconds)
 
 function aitmt_fallback_normalize_language($language)
 {
-    $language = strtolower(str_replace('_', '-', trim((string) $language)));
-    $parts = explode('-', $language);
+    return AITMT_Locales::normalize($language);
+}
 
-    return sanitize_key(isset($parts[0]) ? $parts[0] : $language);
+/**
+ * Explain rejected exclusion selectors without allowing them to affect pages.
+ */
+function aitmt_fallback_invalid_selector_notice()
+{
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    $invalid = get_option('aitmt_invalid_runtime_selectors', array());
+    if (empty($invalid) || !is_array($invalid)) {
+        return;
+    }
+
+    $items = implode(', ', array_map('sanitize_text_field', $invalid));
+    ?>
+    <div class="notice notice-error">
+        <p>
+            <?php
+            echo esc_html(
+                sprintf(
+                    /* translators: %s: rejected CSS selectors. */
+                    __('These exclusion selectors are invalid and were not saved: %s', 'ait-multilingual-translate'),
+                    $items
+                )
+            );
+            ?>
+        </p>
+    </div>
+    <?php
 }
 
 function aitmt_fallback_source_language()
@@ -2807,204 +3382,41 @@ function aitmt_fallback_source_language()
         return aitmt_fallback_normalize_language($options['source_language']);
     }
 
-    $locale = function_exists('determine_locale') ? determine_locale() : get_locale();
+    $locale = (string) get_option('WPLANG', '');
+
+    if ('' === $locale) {
+        $locale = 'en_US';
+    }
 
     return aitmt_fallback_normalize_language($locale);
+}
+
+function aitmt_fallback_default_frontend_language()
+{
+    $options = aitmt_fallback_options();
+    $language = empty($options['default_frontend_language'])
+        ? aitmt_fallback_source_language()
+        : aitmt_fallback_normalize_language((string) $options['default_frontend_language']);
+
+    return $language ?: aitmt_fallback_source_language();
 }
 
 function aitmt_fallback_enabled_languages()
 {
     $options = aitmt_fallback_options();
-    $languages = array_merge(array(aitmt_fallback_source_language()), (array) $options['enabled_languages']);
+    $languages = array_merge(
+        array(aitmt_fallback_source_language(), aitmt_fallback_default_frontend_language()),
+        (array) $options['enabled_languages']
+    );
     $languages = array_map('aitmt_fallback_normalize_language', $languages);
 
     return array_values(array_unique(array_filter($languages)));
 }
 
-function aitmt_fallback_gettext($translation, $text, $domain)
-{
-    if ('ait-multilingual-translate' !== $domain || '' === $text) {
-        return $translation;
-    }
-
-    $language = aitmt_fallback_source_language();
-    if ('en' === $language) {
-        return $translation;
-    }
-
-    $dictionary = aitmt_fallback_plugin_dictionary($language);
-
-    return isset($dictionary[$text]) ? $dictionary[$text] : $translation;
-}
-
-function aitmt_fallback_plugin_dictionary($language)
-{
-    $language = aitmt_fallback_normalize_language($language);
-    $ru = array(
-        'AI Translate' => 'AI Translate',
-        'AIT Multilingual Translate' => 'AIT Multilingual Translate',
-        'Dashboard' => 'Р В РЎСџР В Р’В°Р В Р вЂ¦Р В Р’ВµР В Р’В»Р РЋР Р‰',
-        'Translations' => 'Р В РЎСџР В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
-        'Scanner' => 'Р В Р Р‹Р В РЎвЂќР В Р’В°Р В Р вЂ¦Р В Р’ВµР РЋР вЂљ',
-        'Debugger' => 'Р В РЎвЂєР РЋРІР‚С™Р В Р’В»Р В Р’В°Р В РўвЂР РЋРІР‚РЋР В РЎвЂР В РЎвЂќ',
-        'Settings' => 'Р В РЎСљР В Р’В°Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РІвЂћвЂ“Р В РЎвЂќР В РЎвЂ',
-        'Languages' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂ',
-        'AI Provider' => 'AI-Р В РЎвЂ”Р РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р В РІвЂћвЂ“Р В РўвЂР В Р’ВµР РЋР вЂљ',
-        'Switcher' => 'Р В Р Р‹Р В Р’ВµР В Р’В»Р В Р’ВµР В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљ',
-        'Language Switcher' => 'Р В Р Р‹Р В Р’ВµР В Р’В»Р В Р’ВµР В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В Р’В°',
-        'Source language' => 'Р В РЎвЂєР РЋР С“Р В Р вЂ¦Р В РЎвЂўР В Р вЂ Р В Р вЂ¦Р В РЎвЂўР В РІвЂћвЂ“ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ',
-        'Target languages' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В Р’В°',
-        'Provider' => 'Р В РЎСџР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р В РІвЂћвЂ“Р В РўвЂР В Р’ВµР РЋР вЂљ',
-        'OpenAI API key' => 'OpenAI API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
-        'OpenAI model' => 'Р В РЎС™Р В РЎвЂўР В РўвЂР В Р’ВµР В Р’В»Р РЋР Р‰ OpenAI',
-        'Gemini API key' => 'Gemini API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
-        'Gemini model' => 'Р В РЎС™Р В РЎвЂўР В РўвЂР В Р’ВµР В Р’В»Р РЋР Р‰ Gemini',
-        'Grok API key' => 'Grok API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
-        'Grok model' => 'Р В РЎС™Р В РЎвЂўР В РўвЂР В Р’ВµР В Р’В»Р РЋР Р‰ Grok',
-        'Google Translate API key' => 'Google Translate API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
-        'DeepL API key' => 'DeepL API Р В РЎвЂќР В Р’В»Р РЋР вЂ№Р РЋРІР‚РЋ',
-        'DeepL plan' => 'Р В РЎС›Р В Р’В°Р РЋР вЂљР В РЎвЂР РЋРІР‚С› DeepL',
-        'Quota control' => 'Р В РЎв„ўР В РЎвЂўР В Р вЂ¦Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В Р’В»Р РЋР Р‰ Р В РЎвЂќР В Р вЂ Р В РЎвЂўР РЋРІР‚С™Р РЋРІР‚в„–',
-        'Daily character limit' => 'Р В РІР‚СњР В Р вЂ¦Р В Р’ВµР В Р вЂ Р В Р вЂ¦Р В РЎвЂўР В РІвЂћвЂ“ Р В Р’В»Р В РЎвЂР В РЎВР В РЎвЂР РЋРІР‚С™ Р РЋР С“Р В РЎвЂР В РЎВР В Р вЂ Р В РЎвЂўР В Р’В»Р В РЎвЂўР В Р вЂ ',
-        'Monthly character limit' => 'Р В РЎС™Р В Р’ВµР РЋР С“Р РЋР РЏР РЋРІР‚РЋР В Р вЂ¦Р РЋРІР‚в„–Р В РІвЂћвЂ“ Р В Р’В»Р В РЎвЂР В РЎВР В РЎвЂР РЋРІР‚С™ Р РЋР С“Р В РЎвЂР В РЎВР В Р вЂ Р В РЎвЂўР В Р’В»Р В РЎвЂўР В Р вЂ ',
-        'Translation behavior' => 'Р В РЎСџР В РЎвЂўР В Р вЂ Р В Р’ВµР В РўвЂР В Р’ВµР В Р вЂ¦Р В РЎвЂР В Р’Вµ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В Р’В°',
-        'Batch size' => 'Р В Р’В Р В Р’В°Р В Р’В·Р В РЎВР В Р’ВµР РЋР вЂљ Р В РЎвЂ”Р В Р’В°Р В РЎвЂќР В Р’ВµР РЋРІР‚С™Р В Р’В°',
-        'URLs and SEO' => 'URL Р В РЎвЂ SEO',
-        'URL mode' => 'Р В Р’В Р В Р’ВµР В Р’В¶Р В РЎвЂР В РЎВ URL',
-        'Style' => 'Р В Р Р‹Р РЋРІР‚С™Р В РЎвЂР В Р’В»Р РЋР Р‰',
-        'Display parts' => 'Р В Р’В§Р РЋРІР‚С™Р В РЎвЂў Р В РЎвЂ”Р В РЎвЂўР В РЎвЂќР В Р’В°Р В Р’В·Р РЋРІР‚в„–Р В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰',
-        'Automatic placement' => 'Р В РЎвЂ™Р В Р вЂ Р РЋРІР‚С™Р В РЎвЂўР В РЎВР В Р’В°Р РЋРІР‚С™Р В РЎвЂР РЋРІР‚РЋР В Р’ВµР РЋР С“Р В РЎвЂќР В РЎвЂўР В Р’Вµ Р РЋР вЂљР В Р’В°Р В Р’В·Р В РЎВР В Р’ВµР РЋРІР‚В°Р В Р’ВµР В Р вЂ¦Р В РЎвЂР В Р’Вµ',
-        'Frontend editor' => 'Р В Р’В Р В Р’ВµР В РўвЂР В Р’В°Р В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљ Р В Р вЂ¦Р В Р’В° Р РЋРІР‚С›Р РЋР вЂљР В РЎвЂўР В Р вЂ¦Р РЋРІР‚С™Р В Р’ВµР В Р вЂ¦Р В РўвЂР В Р’Вµ',
-        'Selector custom CSS' => 'CSS Р РЋР С“Р В Р’ВµР В Р’В»Р В Р’ВµР В РЎвЂќР РЋРІР‚С™Р В РЎвЂўР РЋР вЂљР В Р’В°',
-        'Save settings' => 'Р В Р Р‹Р В РЎвЂўР РЋРІР‚В¦Р РЋР вЂљР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋРІР‚С™Р РЋР Р‰ Р В Р вЂ¦Р В Р’В°Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РІвЂћвЂ“Р В РЎвЂќР В РЎвЂ',
-        'String Scanner' => 'Р В Р Р‹Р В РЎвЂќР В Р’В°Р В Р вЂ¦Р В Р’ВµР РЋР вЂљ Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РЎвЂќ',
-        'Translation Queue' => 'Р В РЎвЂєР РЋРІР‚РЋР В Р’ВµР РЋР вЂљР В Р’ВµР В РўвЂР РЋР Р‰ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В Р’В°',
-        'Translations Matrix' => 'Р В РЎС™Р В Р’В°Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂР РЋРІР‚В Р В Р’В° Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР В РЎвЂўР В Р вЂ ',
-        'Scan new strings' => 'Р В Р Р‹Р В РЎвЂќР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В Р вЂ¦Р В РЎвЂўР В Р вЂ Р РЋРІР‚в„–Р В Р’Вµ Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В РЎвЂўР В РЎвЂќР В РЎвЂ',
-        'Process queue' => 'Р В РЎвЂєР В Р’В±Р РЋР вЂљР В Р’В°Р В Р’В±Р В РЎвЂўР РЋРІР‚С™Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В РЎвЂўР РЋРІР‚РЋР В Р’ВµР РЋР вЂљР В Р’ВµР В РўвЂР РЋР Р‰',
-        'Per page' => 'Р В РЎСљР В Р’В° Р РЋР С“Р РЋРІР‚С™Р РЋР вЂљР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋРІР‚В Р В Р’Вµ',
-        'Previous' => 'Р В РЎСљР В Р’В°Р В Р’В·Р В Р’В°Р В РўвЂ',
-        'Next' => 'Р В РІР‚в„ўР В РЎвЂ”Р В Р’ВµР РЋР вЂљР РЋРІР‚ВР В РўвЂ',
-        'Save visible translations' => 'Р В Р Р‹Р В РЎвЂўР РЋРІР‚В¦Р РЋР вЂљР В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋРІР‚С™Р РЋР Р‰ Р В Р вЂ Р В РЎвЂР В РўвЂР В РЎвЂР В РЎВР РЋРІР‚в„–Р В Р’Вµ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
-        'Export / Import' => 'Р В Р’В­Р В РЎвЂќР РЋР С“Р В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™ / Р В РЎвЂР В РЎВР В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™',
-        'Export language' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ Р РЋР РЉР В РЎвЂќР РЋР С“Р В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В Р’В°',
-        'Import language' => 'Р В Р вЂЎР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ Р В РЎвЂР В РЎВР В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В Р’В°',
-        'Export translations' => 'Р В Р’В­Р В РЎвЂќР РЋР С“Р В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В РЎвЂР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
-        'Import translations' => 'Р В Р’ВР В РЎВР В РЎвЂ”Р В РЎвЂўР РЋР вЂљР РЋРІР‚С™Р В РЎвЂР РЋР вЂљР В РЎвЂўР В Р вЂ Р В Р’В°Р РЋРІР‚С™Р РЋР Р‰ Р В РЎвЂ”Р В Р’ВµР РЋР вЂљР В Р’ВµР В Р вЂ Р В РЎвЂўР В РўвЂР РЋРІР‚в„–',
-        'Select language' => 'Р В РІР‚в„ўР РЋРІР‚в„–Р В Р’В±Р В Р’ВµР РЋР вЂљР В РЎвЂР РЋРІР‚С™Р В Р’Вµ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќ',
-        'Dropdown' => 'Р В РІР‚в„ўР РЋРІР‚в„–Р В РЎвЂ”Р В Р’В°Р В РўвЂР В Р’В°Р РЋР вЂ№Р РЋРІР‚В°Р В РЎвЂР В РІвЂћвЂ“ Р РЋР С“Р В РЎвЂ”Р В РЎвЂР РЋР С“Р В РЎвЂўР В РЎвЂќ',
-        'List' => 'Р В Р Р‹Р В РЎвЂ”Р В РЎвЂР РЋР С“Р В РЎвЂўР В РЎвЂќ',
-        'Flags' => 'Р В Р’В¤Р В Р’В»Р В Р’В°Р В РЎвЂ“Р В РЎвЂ',
-        'Language names' => 'Р В РЎСљР В Р’В°Р В Р’В·Р В Р вЂ Р В Р’В°Р В Р вЂ¦Р В РЎвЂР РЋР РЏ Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂўР В Р вЂ ',
-        'Language codes' => 'Р В РЎв„ўР В РЎвЂўР В РўвЂР РЋРІР‚в„– Р РЋР РЏР В Р’В·Р РЋРІР‚в„–Р В РЎвЂќР В РЎвЂўР В Р вЂ ',
-        'Status:' => 'Р В Р Р‹Р РЋРІР‚С™Р В Р’В°Р РЋРІР‚С™Р РЋРЎвЂњР РЋР С“:',
-    );
-    $de = array(
-        'Dashboard' => 'Dashboard',
-        'Translations' => 'Р вЂњРЎС™bersetzungen',
-        'Scanner' => 'Scanner',
-        'Debugger' => 'Debugger',
-        'Settings' => 'Einstellungen',
-        'Languages' => 'Sprachen',
-        'AI Provider' => 'KI-Anbieter',
-        'Switcher' => 'Sprachumschalter',
-        'Language Switcher' => 'Sprachumschalter',
-        'Source language' => 'Ausgangssprache',
-        'Target languages' => 'Zielsprachen',
-        'Provider' => 'Anbieter',
-        'Translation behavior' => 'Р вЂњРЎС™bersetzungsverhalten',
-        'Batch size' => 'Batch-GrР вЂњР’В¶Р вЂњРЎСџe',
-        'URLs and SEO' => 'URLs und SEO',
-        'URL mode' => 'URL-Modus',
-        'Style' => 'Stil',
-        'Display parts' => 'Anzeigeelemente',
-        'Automatic placement' => 'Automatische Platzierung',
-        'Frontend editor' => 'Frontend-Editor',
-        'Selector custom CSS' => 'Eigenes CSS fР вЂњРЎВr den Umschalter',
-        'Save settings' => 'Einstellungen speichern',
-        'String Scanner' => 'String-Scanner',
-        'Translation Queue' => 'Р вЂњРЎС™bersetzungswarteschlange',
-        'Translations Matrix' => 'Р вЂњРЎС™bersetzungsmatrix',
-        'Scan new strings' => 'Neue Strings scannen',
-        'Process queue' => 'Warteschlange verarbeiten',
-        'Per page' => 'Pro Seite',
-        'Previous' => 'ZurР вЂњРЎВck',
-        'Next' => 'Weiter',
-        'Save visible translations' => 'Sichtbare Р вЂњРЎС™bersetzungen speichern',
-        'Export / Import' => 'Export / Import',
-        'Export translations' => 'Р вЂњРЎС™bersetzungen exportieren',
-        'Import translations' => 'Р вЂњРЎС™bersetzungen importieren',
-        'Select language' => 'Sprache auswР вЂњР’В¤hlen',
-        'Dropdown' => 'Dropdown',
-        'List' => 'Liste',
-        'Flags' => 'Flaggen',
-        'Language names' => 'Sprachnamen',
-        'Language codes' => 'Sprachcodes',
-        'Status:' => 'Status:',
-    );
-    $ka = array(
-        'Dashboard' => 'Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
-        'Translations' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'Scanner' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
-        'Debugger' => 'Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
-        'Settings' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'Languages' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'AI Provider' => 'AI Р В±РЎвЂњРЎвЂєР В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
-        'Switcher' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
-        'Language Switcher' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
-        'Source language' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В¬Р В±РЎвЂњР’В§Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™',
-        'Target languages' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚вЂњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚Сњ Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'Provider' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
-        'Translation behavior' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРўС’Р В±РЎвЂњР вЂћР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
-        'Batch size' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС›Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚вЂњР В±РЎвЂњРЎСљР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™',
-        'URLs and SEO' => 'URL Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™ SEO',
-        'URL mode' => 'URL Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎСџР В±РЎвЂњР’ВР В±РЎвЂњРІР‚С”Р В±РЎвЂњР’В',
-        'Style' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњР’ВР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
-        'Display parts' => 'Р В±РЎвЂњР’В©Р В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В¬Р В±РЎвЂњР’ВР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'Automatic placement' => 'Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СћР В±РЎвЂњРЎС›Р В±РЎвЂњРЎСљР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС›Р В±РЎвЂњР в‚¬Р В±РЎвЂњР’В Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СћР В±РЎвЂњР Р‹Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњРЎвЂ™',
-        'Frontend editor' => 'Р В±РЎвЂњР’В¤Р В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњРЎС™Р В±РЎвЂњРЎС›Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СљР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРўС’Р В±РЎвЂњРЎС›Р В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњР’В',
-        'Selector custom CSS' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРўС’Р В±РЎвЂњРЎС›Р В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ CSS',
-        'Save settings' => 'Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
-        'String Scanner' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРўС’Р В±РЎвЂњРЎСљР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР Р‹Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњР’В',
-        'Translation Queue' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚в„ўР В±РЎвЂњР’В',
-        'Translations Matrix' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњР вЂћР В±РЎвЂњРЎвЂ™',
-        'Scan new strings' => 'Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎв„ўР В±РЎвЂњР’В Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРўС’Р В±РЎвЂњРЎСљР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР Р‹Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР’В Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњРЎвЂ™',
-        'Process queue' => 'Р В±РЎвЂњР’В Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚в„ўР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚СљР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњР в‚¬Р В±РЎвЂњР РѓР В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњРЎвЂ™',
-        'Per page' => 'Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚СћР В±РЎвЂњРІР‚СњР В±РЎвЂњР’В Р В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚вЂњР В±РЎвЂњРІР‚Сњ',
-        'Previous' => 'Р В±РЎвЂњР’В¬Р В±РЎвЂњР’ВР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™',
-        'Next' => 'Р В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚С”Р В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚в„ўР В±РЎвЂњР’В',
-        'Save visible translations' => 'Р В±РЎвЂњР’В®Р В±РЎвЂњР’ВР В±РЎвЂњРЎв„ўР В±РЎвЂњР в‚¬Р В±РЎвЂњРЎв„ўР В±РЎвЂњР’В Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
-        'Export / Import' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРўС’Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В / Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В',
-        'Export translations' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІР‚СњР В±РЎвЂњРўС’Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В',
-        'Import translations' => 'Р В±РЎвЂњРІР‚вЂќР В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњРІР‚в„ўР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР’ВР В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎвЂєР В±РЎвЂњРЎСљР В±РЎвЂњР’В Р В±РЎвЂњРЎС›Р В±РЎвЂњР’В',
-        'Select language' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В Р В±РЎвЂњР’В©Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚СћР В±РЎвЂњРЎвЂ™',
-        'Dropdown' => 'Р В±РЎвЂњР’В©Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРІР‚С”Р В±РЎвЂњРЎСљР В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР РѓР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњР’В',
-        'List' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњР’ВР В±РЎвЂњРЎвЂ™',
-        'Flags' => 'Р В±РЎвЂњРІР‚СљР В±РЎвЂњР’В Р В±РЎвЂњРЎСљР В±РЎвЂњР РѓР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'Language names' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњР’В®Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎв„ўР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'Language codes' => 'Р В±РЎвЂњРІР‚СњР В±РЎвЂњРЎС™Р В±РЎвЂњР’ВР В±РЎвЂњР Р‹ Р В±РЎвЂњРІвЂћСћР В±РЎвЂњРЎСљР В±РЎвЂњРІР‚СљР В±РЎвЂњРІР‚СњР В±РЎвЂњРІР‚ВР В±РЎвЂњР’В',
-        'Status:' => 'Р В±РЎвЂњР Р‹Р В±РЎвЂњРЎС›Р В±РЎвЂњРЎвЂ™Р В±РЎвЂњРЎС›Р В±РЎвЂњР в‚¬Р В±РЎвЂњР Р‹Р В±РЎвЂњР’В:',
-    );
-
-    if ('ru' === $language) {
-        return $ru;
-    }
-
-    if ('de' === $language) {
-        return $de;
-    }
-
-    if ('ka' === $language) {
-        return $ka;
-    }
-
-    return array();
-}
-
 function aitmt_fallback_current_language()
 {
     $enabled = aitmt_fallback_enabled_languages();
-    $source = aitmt_fallback_source_language();
+    $default_language = aitmt_fallback_default_frontend_language();
 
     $requested_language = aitmt_fallback_requested_language();
     if ($requested_language && in_array($requested_language, $enabled, true)) {
@@ -3018,7 +3430,7 @@ function aitmt_fallback_current_language()
         }
     }
 
-    return $source;
+    return $default_language;
 }
 
 function aitmt_fallback_requested_language()
@@ -3094,7 +3506,7 @@ function aitmt_fallback_language_url($language)
 {
     $language = aitmt_fallback_normalize_language($language);
     $options = aitmt_fallback_options();
-    $source = aitmt_fallback_source_language();
+    $default_language = aitmt_fallback_default_frontend_language();
     $current = aitmt_fallback_current_language();
     $request_uri = aitmt_fallback_request_uri(true);
     $path = (string) wp_parse_url($request_uri, PHP_URL_PATH);
@@ -3111,7 +3523,7 @@ function aitmt_fallback_language_url($language)
         $relative = trim(aitmt_fallback_strip_home_path($path, (string) wp_parse_url(home_url('/'), PHP_URL_PATH)), '/');
         $segments = aitmt_fallback_strip_language_segment(array_values(array_filter(explode('/', $relative))));
         $base_url = home_url(empty($segments) ? '/' : trailingslashit(implode('/', $segments)));
-        if ($language !== $source || '1' !== $options['hide_default_language'] || $current !== $source) {
+        if ($language !== $default_language || '1' !== $options['hide_default_language'] || $current !== $default_language) {
             $query_args['lang'] = $language;
         }
 
@@ -3123,16 +3535,16 @@ function aitmt_fallback_language_url($language)
     $segments = aitmt_fallback_strip_language_segment(array_values(array_filter(explode('/', $relative))));
 
     if (empty($segments)) {
-        if ($language !== $source || '1' !== $options['hide_default_language'] || $current !== $source) {
+        if ($language !== $default_language || '1' !== $options['hide_default_language'] || $current !== $default_language) {
             $query_args['lang'] = $language;
         }
 
         return add_query_arg($query_args, home_url('/'));
     }
 
-    if ($language !== $source || '1' !== $options['hide_default_language']) {
+    if ($language !== $default_language || '1' !== $options['hide_default_language']) {
         array_unshift($segments, $language);
-    } elseif ($current !== $source) {
+    } elseif ($current !== $default_language) {
         $query_args['lang'] = $language;
     }
 
@@ -3216,19 +3628,19 @@ function aitmt_fallback_apply_language_to_url($url, $language)
 
     $fragment = empty($parts['fragment']) ? '' : '#' . $parts['fragment'];
     $options = aitmt_fallback_options();
-    $source = aitmt_fallback_source_language();
+    $default_language = aitmt_fallback_default_frontend_language();
     $segments = aitmt_fallback_strip_language_segment(array_values(array_filter(explode('/', $relative))));
 
     if ('query' === $options['url_mode'] || empty($segments)) {
         $base_url = home_url(empty($segments) ? '/' : trailingslashit(implode('/', $segments)));
-        if ($language !== $source || '1' !== $options['hide_default_language']) {
+        if ($language !== $default_language || '1' !== $options['hide_default_language']) {
             $query_args['lang'] = $language;
         }
 
         return add_query_arg($query_args, $base_url) . $fragment;
     }
 
-    if ($language !== $source || '1' !== $options['hide_default_language']) {
+    if ($language !== $default_language || '1' !== $options['hide_default_language']) {
         array_unshift($segments, $language);
     }
 
@@ -4561,6 +4973,18 @@ function aitmt_fallback_translate_html($html)
         return $html;
     }
 
+    $protected = AITMT_Protected_Content::protect($html);
+    if (empty($protected['valid'])) {
+        return $html;
+    }
+
+    $protected_count = AITMT_Protected_Content::count($protected);
+    if ($protected_count > 0) {
+        AITMT_Runtime_Maintenance::increment_counter('protected_elements', $protected_count);
+    }
+
+    $protected_html = (string) $protected['html'];
+
     $target_language = aitmt_fallback_current_language();
     $source_language = aitmt_fallback_source_language();
 
@@ -4570,7 +4994,7 @@ function aitmt_fallback_translate_html($html)
 
     $dom = new DOMDocument('1.0', 'UTF-8');
     $previous = libxml_use_internal_errors(true);
-    $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html);
+    $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?>' . $protected_html);
     libxml_clear_errors();
     libxml_use_internal_errors($previous);
 
@@ -4603,14 +5027,14 @@ function aitmt_fallback_translate_html($html)
 
     if (empty($segments)) {
         aitmt_fallback_rewrite_dom_links($dom, $target_language);
-        return $dom->saveHTML();
+        return AITMT_Protected_Content::restore($dom->saveHTML(), $protected);
     }
 
     $translations = aitmt_fallback_translate_segments($segments, $source_language, $target_language);
     $editor_mode = aitmt_fallback_frontend_editor_enabled();
     if (empty($translations) && !$editor_mode) {
         aitmt_fallback_rewrite_dom_links($dom, $target_language);
-        return $dom->saveHTML();
+        return AITMT_Protected_Content::restore($dom->saveHTML(), $protected);
     }
 
     foreach ($text_nodes as $item) {
@@ -4646,7 +5070,7 @@ function aitmt_fallback_translate_html($html)
 
     aitmt_fallback_rewrite_dom_links($dom, $target_language);
 
-    return $dom->saveHTML();
+    return AITMT_Protected_Content::restore($dom->saveHTML(), $protected);
 }
 
 function aitmt_fallback_rewrite_dom_links($dom, $target_language)
@@ -4660,7 +5084,10 @@ function aitmt_fallback_rewrite_dom_links($dom, $target_language)
         return;
     }
 
-    $url_attributes = array('href', 'action', 'data-href', 'data-url', 'data-link', 'data-product-url', 'data-product-permalink', 'data-permalink', 'data-product_permalink');
+    // Keep form actions and data-* attributes byte-for-byte intact. Language
+    // navigation belongs only on ordinary links; technical URLs are often
+    // consumed by JavaScript, checkout flows, or page-builder runtimes.
+    $url_attributes = array('href');
 
     foreach ($dom->getElementsByTagName('*') as $element) {
         if (!$element instanceof DOMElement) {
@@ -4688,6 +5115,10 @@ function aitmt_fallback_rewrite_dom_links($dom, $target_language)
             }
 
             $url = $element->getAttribute($attribute);
+            if (class_exists('AITMT_Protected_Content') && AITMT_Protected_Content::is_placeholder($url)) {
+                continue;
+            }
+
             $translated_url = aitmt_fallback_apply_language_to_url($url, $target_language);
 
             if ($translated_url !== $url) {
@@ -4872,7 +5303,7 @@ function aitmt_fallback_collect_translation_nodes($node, &$text_nodes, &$attribu
 {
     if ($node instanceof DOMElement) {
         $tag = strtolower($node->tagName);
-        $skip_tags = array('script', 'style', 'noscript', 'code', 'pre', 'textarea', 'svg', 'canvas', 'iframe', 'object', 'template');
+        $skip_tags = array('script', 'style', 'noscript', 'code', 'pre', 'kbd', 'samp', 'textarea', 'svg', 'canvas', 'iframe', 'object', 'template');
 
         if (in_array($tag, $skip_tags, true) || aitmt_fallback_runtime_node_excluded($node)) {
             return;
@@ -4893,7 +5324,7 @@ function aitmt_fallback_collect_translation_nodes($node, &$text_nodes, &$attribu
             return;
         }
 
-        if ($node->hasAttribute('data-aitmt-no-translate') || $node->hasAttribute('data-aitmt-language-switcher') || ($node->hasAttribute('translate') && 'no' === strtolower($node->getAttribute('translate')))) {
+        if ($node->hasAttribute('data-aitmt-no-translate') || $node->hasAttribute('data-no-translate') || $node->hasAttribute('data-ai-translate-ignore') || $node->hasAttribute('data-aitmt-language-switcher') || ($node->hasAttribute('translate') && 'no' === strtolower($node->getAttribute('translate')))) {
             return;
         }
 
@@ -4976,6 +5407,10 @@ function aitmt_fallback_runtime_node_excluded($node)
         if (
             $current->hasAttribute('hidden')
             || $current->hasAttribute('inert')
+            || $current->hasAttribute('data-no-translate')
+            || $current->hasAttribute('data-ai-translate-ignore')
+            || $current->hasAttribute('data-aitmt-no-translate')
+            || ('no' === strtolower((string) $current->getAttribute('translate')))
             || ('true' === strtolower((string) $current->getAttribute('aria-hidden')))
             || ('input' === $tag && 'hidden' === strtolower((string) $current->getAttribute('type')))
             || false !== strpos($style, 'display:none')
@@ -5007,6 +5442,12 @@ function aitmt_fallback_runtime_node_excluded($node)
             }
             if (preg_match('/^\[([a-z0-9_-]+)\]$/i', $selector, $matches) && $current->hasAttribute($matches[1])) {
                 return true;
+            }
+            if (preg_match('/^\[([a-z0-9_:.-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')\]$/i', $selector, $matches)) {
+                $expected = isset($matches[2]) && '' !== $matches[2] ? $matches[2] : (isset($matches[3]) ? $matches[3] : '');
+                if ($current->hasAttribute($matches[1]) && $expected === $current->getAttribute($matches[1])) {
+                    return true;
+                }
             }
             if (preg_match('/^[a-z][a-z0-9_-]*$/i', $selector) && $tag === strtolower($selector)) {
                 return true;
@@ -5050,14 +5491,48 @@ function aitmt_fallback_runtime_unlock_segments($tokens)
     }
 }
 
+function aitmt_fallback_cache_configuration_signature($target_language = '')
+{
+    $options = aitmt_fallback_options();
+    $provider = aitmt_fallback_active_provider();
+    $target_language = '' !== (string) $target_language
+        ? AITMT_Locales::normalize((string) $target_language)
+        : AITMT_Locales::normalize(aitmt_fallback_default_frontend_language());
+    $signature = array(
+        'source_locale' => AITMT_Locales::normalize(aitmt_fallback_source_language()),
+        'target_locale' => $target_language,
+        'provider' => $provider,
+        'model' => aitmt_fallback_provider_model($provider),
+        'translation_mode' => sanitize_key((string) ($options['translation_mode'] ?? 'neutral')),
+        'pipeline_version' => AITMT_PIPELINE_VERSION,
+        'prompt_version' => AITMT_PROMPT_VERSION,
+        'protected_content_version' => AITMT_Protected_Content::VERSION,
+        'excluded_selectors' => (string) ($options['runtime_excluded_selectors'] ?? ''),
+        'excluded_paths' => (string) ($options['runtime_excluded_paths'] ?? ''),
+    );
+
+    return hash('sha256', (string) wp_json_encode($signature));
+}
+
 function aitmt_fallback_runtime_content_signature($segments, $target_language)
 {
     $request_uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash((string) $_SERVER['REQUEST_URI'])) : '';
     $path = (string) wp_parse_url($request_uri, PHP_URL_PATH);
-    $hashes = array_keys((array) $segments);
-    sort($hashes, SORT_STRING);
+    $target_language = AITMT_Locales::normalize((string) $target_language);
+    $content_hashes = array();
 
-    return 'aitmt_runtime_seen_' . md5($path . '|' . $target_language . '|' . implode('|', $hashes));
+    foreach ((array) $segments as $hash => $text) {
+        $content_hashes[] = (string) $hash . ':' . hash('sha256', (string) $text);
+    }
+    sort($content_hashes, SORT_STRING);
+
+    $signature = array(
+        'path' => $path,
+        'configuration_signature' => aitmt_fallback_cache_configuration_signature($target_language),
+        'content_hashes' => $content_hashes,
+    );
+
+    return 'aitmt_runtime_seen_' . md5(wp_json_encode($signature));
 }
 
 function aitmt_fallback_translate_segments($segments, $source_language, $target_language)
@@ -5084,10 +5559,13 @@ function aitmt_fallback_translate_segments($segments, $source_language, $target_
         return $existing;
     }
 
+    AITMT_Runtime_Maintenance::increment_counter('translation_cache_misses', count($missing));
+
     $options = aitmt_fallback_options();
     $private_woocommerce_request = aitmt_fallback_is_woocommerce_private_request();
     $limit = isset($options['max_segments_per_request']) ? absint($options['max_segments_per_request']) : 40;
-    $missing = array_slice($missing, 0, max(1, min(100, $limit)), true);
+    $limit = aitmt_fallback_provider_batch_limit('', $limit);
+    $missing = array_slice($missing, 0, $limit, true);
 
     if (
         '1' === $options['queue_missing']
@@ -5220,7 +5698,7 @@ function aitmt_fallback_openai_translate_batch($segments, $source_language, $tar
     $response = wp_remote_post(
         'https://api.openai.com/v1/responses',
         array(
-            'timeout' => 60,
+            'timeout' => aitmt_fallback_provider_timeout('openai', 60),
             'headers' => array(
                 'Authorization' => 'Bearer ' . $api_key,
                 'Content-Type' => 'application/json',
@@ -5369,7 +5847,7 @@ function aitmt_fallback_gemini_translate_batch($segments, $source_language, $tar
     $response = wp_remote_post(
         $endpoint,
         array(
-            'timeout' => 60,
+            'timeout' => aitmt_fallback_provider_timeout('gemini', 60),
             'headers' => array(
                 'x-goog-api-key' => $api_key,
                 'Content-Type' => 'application/json',
@@ -5449,13 +5927,14 @@ function aitmt_fallback_google_translate_batch($segments, $source_language, $tar
 
     $hashes = array_keys($segments);
     $texts = array_values($segments);
-    $endpoint = add_query_arg('key', $api_key, 'https://translation.googleapis.com/language/translate/v2');
+    $endpoint = 'https://translation.googleapis.com/language/translate/v2';
     $response = wp_remote_post(
         $endpoint,
         array(
-            'timeout' => 45,
+            'timeout' => aitmt_fallback_provider_timeout('google_translate', 45),
             'headers' => array(
                 'Content-Type' => 'application/json',
+                'X-Goog-Api-Key' => $api_key,
                 'Referer' => home_url('/'),
             ),
             'body' => wp_json_encode(array(
@@ -5526,7 +6005,7 @@ function aitmt_fallback_deepl_translate_batch($segments, $source_language, $targ
     $response = wp_remote_post(
         $endpoint,
         array(
-            'timeout' => 45,
+            'timeout' => aitmt_fallback_provider_timeout('deepl', 45),
             'headers' => array(
                 'Authorization' => 'DeepL-Auth-Key ' . $api_key,
                 'Content-Type' => 'application/x-www-form-urlencoded',
@@ -5581,49 +6060,99 @@ function aitmt_fallback_deepl_language_code($language, $is_source = false)
 
 function aitmt_fallback_grok_translate_batch($segments, $source_language, $target_language)
 {
-    $api_key = aitmt_fallback_provider_key('grok');
+    unset($source_language);
 
-    if (empty($api_key)) {
-        return new WP_Error('aitmt_missing_grok_key', 'Grok API key is missing.');
-    }
+    return aitmt_fallback_openai_compatible_translate_batch('grok', 'https://api.x.ai/v1/chat/completions', $segments, $target_language);
+}
 
-    $languages = aitmt_fallback_languages();
-    $source_name = isset($languages[$source_language]) ? $languages[$source_language] : strtoupper($source_language);
-    $target_name = isset($languages[$target_language]) ? $languages[$target_language] : strtoupper($target_language);
-    $translation_instruction = aitmt_fallback_translation_instruction();
+function aitmt_fallback_provider_prompt_items($segments)
+{
     $items = array();
 
-    foreach ($segments as $hash => $text) {
+    foreach ((array) $segments as $hash => $text) {
         $items[] = array(
-            'id' => $hash,
-            'text' => $text,
+            'id' => (string) $hash,
+            'text' => (string) $text,
+        );
+    }
+
+    return $items;
+}
+
+function aitmt_fallback_provider_prompt($segments, $target_language)
+{
+    $instruction = aitmt_fallback_translation_instruction();
+
+    return sprintf(
+        'Translate to %1$s. Preserve formatting and placeholders. %2$s Return only JSON in this exact shape: {"translations":[{"id":"same id","text":"translated text"}]}. Segments: %3$s',
+        strtoupper((string) $target_language),
+        $instruction,
+        wp_json_encode(aitmt_fallback_provider_prompt_items($segments), JSON_UNESCAPED_UNICODE)
+    );
+}
+
+function aitmt_fallback_parse_provider_translations($text, $segments, $provider)
+{
+    $decoded = json_decode((string) $text, true);
+
+    if (!is_array($decoded)) {
+        $decoded = json_decode(aitmt_fallback_strip_json_fence((string) $text), true);
+    }
+
+    if (!is_array($decoded) || empty($decoded['translations']) || !is_array($decoded['translations'])) {
+        return new WP_Error(
+            'aitmt_' . sanitize_key((string) $provider) . '_parse_error',
+            sprintf(
+                /* translators: %s: translation provider name. */
+                __('%s returned an unexpected translation payload.', 'ait-multilingual-translate'),
+                aitmt_fallback_provider_label($provider)
+            )
+        );
+    }
+
+    $translations = array();
+    foreach ($decoded['translations'] as $item) {
+        $hash = isset($item['id']) ? (string) $item['id'] : '';
+        if ('' === $hash || !array_key_exists($hash, $segments) || !array_key_exists('text', $item)) {
+            continue;
+        }
+
+        $translations[$hash] = (string) $item['text'];
+    }
+
+    return $translations;
+}
+
+function aitmt_fallback_openai_compatible_translate_batch($provider, $endpoint, $segments, $target_language)
+{
+    $provider = sanitize_key((string) $provider);
+    $api_key = aitmt_fallback_provider_key($provider);
+
+    if (empty($api_key)) {
+        return new WP_Error(
+            'aitmt_missing_' . $provider . '_key',
+            sprintf(
+                /* translators: %s: translation provider name. */
+                __('%s API key is missing.', 'ait-multilingual-translate'),
+                aitmt_fallback_provider_label($provider)
+            )
         );
     }
 
     $body = array(
-        'model' => aitmt_fallback_provider_model('grok'),
+        'model' => aitmt_fallback_provider_model($provider),
         'temperature' => aitmt_fallback_translation_temperature(),
-        'input' => array(
-            array(
-                'role' => 'system',
-                'content' => sprintf(
-                    'Translate to %s (%s). Preserve formatting. Return only translated text for each segment. %s Preserve placeholders, numbers, emails, URLs, shortcodes, HTML entities, and brand names. Return only valid JSON.',
-                    $target_name,
-                    strtoupper($target_language),
-                    $translation_instruction
-                ),
-            ),
+        'messages' => array(
             array(
                 'role' => 'user',
-                'content' => 'Return exactly this JSON shape: {"translations":[{"id":"same id","text":"translated text"}]}. Segments: ' . wp_json_encode($items, JSON_UNESCAPED_UNICODE),
+                'content' => aitmt_fallback_provider_prompt($segments, $target_language),
             ),
         ),
     );
-
     $response = wp_remote_post(
-        'https://api.x.ai/v1/responses',
+        esc_url_raw($endpoint),
         array(
-            'timeout' => 60,
+            'timeout' => aitmt_fallback_provider_timeout($provider, 60),
             'headers' => array(
                 'Authorization' => 'Bearer ' . $api_key,
                 'Content-Type' => 'application/json',
@@ -5637,39 +6166,228 @@ function aitmt_fallback_grok_translate_batch($segments, $source_language, $targe
     }
 
     $status = (int) wp_remote_retrieve_response_code($response);
-    $raw_body = (string) wp_remote_retrieve_body($response);
-    $data = json_decode($raw_body, true);
-
+    $data = json_decode((string) wp_remote_retrieve_body($response), true);
     if ($status < 200 || $status >= 300) {
-        $message = aitmt_fallback_extract_error_message(is_array($data) ? $data : array(), 'Grok request failed.');
+        $message = aitmt_fallback_extract_error_message(
+            is_array($data) ? $data : array(),
+            sprintf(
+                /* translators: %s: translation provider name. */
+                __('%s request failed.', 'ait-multilingual-translate'),
+                aitmt_fallback_provider_label($provider)
+            )
+        );
         if (429 === $status) {
-            aitmt_fallback_set_provider_cooldown('grok', HOUR_IN_SECONDS);
+            aitmt_fallback_set_provider_cooldown($provider, HOUR_IN_SECONDS);
         }
 
-        return new WP_Error('aitmt_grok_error', $message, array('status' => $status));
+        return new WP_Error('aitmt_' . $provider . '_error', $message, array('status' => $status));
     }
 
-    $output_text = aitmt_fallback_extract_openai_output_text(is_array($data) ? $data : array());
-    $decoded = json_decode($output_text, true);
+    $content = isset($data['choices'][0]['message']['content']) ? (string) $data['choices'][0]['message']['content'] : '';
 
-    if (!is_array($decoded)) {
-        $decoded = json_decode(aitmt_fallback_strip_json_fence($output_text), true);
+    return aitmt_fallback_parse_provider_translations($content, $segments, $provider);
+}
+
+function aitmt_fallback_mistral_translate_batch($segments, $source_language, $target_language)
+{
+    unset($source_language);
+
+    return aitmt_fallback_openai_compatible_translate_batch('mistral', 'https://api.mistral.ai/v1/chat/completions', $segments, $target_language);
+}
+
+function aitmt_fallback_deepseek_translate_batch($segments, $source_language, $target_language)
+{
+    unset($source_language);
+
+    return aitmt_fallback_openai_compatible_translate_batch('deepseek', 'https://api.deepseek.com/chat/completions', $segments, $target_language);
+}
+
+function aitmt_fallback_qwen_translate_batch($segments, $source_language, $target_language)
+{
+    unset($source_language);
+    $region = aitmt_fallback_provider_setting('qwen', 'region', 'us');
+    $endpoints = array(
+        'us' => 'https://dashscope-us.aliyuncs.com/compatible-mode/v1/chat/completions',
+        'singapore' => 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+        'china' => 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+    );
+    $endpoint = isset($endpoints[$region]) ? $endpoints[$region] : $endpoints['us'];
+
+    return aitmt_fallback_openai_compatible_translate_batch('qwen', $endpoint, $segments, $target_language);
+}
+
+function aitmt_fallback_baidu_translate_batch($segments, $source_language, $target_language)
+{
+    unset($source_language);
+
+    return aitmt_fallback_openai_compatible_translate_batch('baidu', 'https://api.baiduqianfan.ai/v1/chat/completions', $segments, $target_language);
+}
+
+function aitmt_fallback_claude_translate_batch($segments, $source_language, $target_language)
+{
+    unset($source_language);
+    $api_key = aitmt_fallback_provider_key('claude');
+    if (empty($api_key)) {
+        return new WP_Error('aitmt_missing_claude_key', __('Claude API key is missing.', 'ait-multilingual-translate'));
     }
 
-    if (!is_array($decoded) || empty($decoded['translations']) || !is_array($decoded['translations'])) {
-        return new WP_Error('aitmt_grok_parse_error', 'Grok returned an unexpected translation payload.');
+    $response = wp_remote_post(
+        'https://api.anthropic.com/v1/messages',
+        array(
+            'timeout' => aitmt_fallback_provider_timeout('claude', 60),
+            'headers' => array(
+                'x-api-key' => $api_key,
+                'anthropic-version' => '2023-06-01',
+                'Content-Type' => 'application/json',
+            ),
+            'body' => wp_json_encode(
+                array(
+                    'model' => aitmt_fallback_provider_model('claude'),
+                    'max_tokens' => 4096,
+                    'temperature' => aitmt_fallback_translation_temperature(),
+                    'messages' => array(
+                        array(
+                            'role' => 'user',
+                            'content' => aitmt_fallback_provider_prompt($segments, $target_language),
+                        ),
+                    ),
+                )
+            ),
+        )
+    );
+    if (is_wp_error($response)) {
+        return $response;
+    }
+
+    $status = (int) wp_remote_retrieve_response_code($response);
+    $data = json_decode((string) wp_remote_retrieve_body($response), true);
+    if ($status < 200 || $status >= 300) {
+        $message = aitmt_fallback_extract_error_message(is_array($data) ? $data : array(), __('Claude request failed.', 'ait-multilingual-translate'));
+        if (429 === $status) {
+            aitmt_fallback_set_provider_cooldown('claude', HOUR_IN_SECONDS);
+        }
+
+        return new WP_Error('aitmt_claude_error', $message, array('status' => $status));
+    }
+
+    $content = isset($data['content'][0]['text']) ? (string) $data['content'][0]['text'] : '';
+
+    return aitmt_fallback_parse_provider_translations($content, $segments, 'claude');
+}
+
+function aitmt_fallback_yandex_translate_batch($segments, $source_language, $target_language)
+{
+    $api_key = aitmt_fallback_provider_key('yandex_translate');
+    $folder_id = aitmt_fallback_provider_setting('yandex_translate', 'folder_id');
+    if (empty($api_key) || empty($folder_id)) {
+        return new WP_Error('aitmt_missing_yandex_translate_credentials', __('Yandex Translate API key and folder ID are required.', 'ait-multilingual-translate'));
+    }
+
+    $hashes = array_keys($segments);
+    $response = wp_remote_post(
+        'https://translate.api.cloud.yandex.net/translate/v2/translate',
+        array(
+            'timeout' => aitmt_fallback_provider_timeout('yandex_translate', 45),
+            'headers' => array(
+                'Authorization' => 'Api-Key ' . $api_key,
+                'Content-Type' => 'application/json',
+            ),
+            'body' => wp_json_encode(
+                array(
+                    'folderId' => $folder_id,
+                    'sourceLanguageCode' => AITMT_Locales::base($source_language),
+                    'targetLanguageCode' => AITMT_Locales::base($target_language),
+                    'format' => 'PLAIN_TEXT',
+                    'texts' => array_values($segments),
+                )
+            ),
+        )
+    );
+    if (is_wp_error($response)) {
+        return $response;
+    }
+
+    $status = (int) wp_remote_retrieve_response_code($response);
+    $data = json_decode((string) wp_remote_retrieve_body($response), true);
+    if ($status < 200 || $status >= 300) {
+        $message = aitmt_fallback_extract_error_message(is_array($data) ? $data : array(), __('Yandex Translate request failed.', 'ait-multilingual-translate'));
+        if (429 === $status) {
+            aitmt_fallback_set_provider_cooldown('yandex_translate', HOUR_IN_SECONDS);
+        }
+
+        return new WP_Error('aitmt_yandex_translate_error', $message, array('status' => $status));
     }
 
     $translations = array();
-    foreach ($decoded['translations'] as $item) {
-        if (empty($item['id']) || !array_key_exists('text', $item)) {
-            continue;
+    foreach ((array) ($data['translations'] ?? array()) as $index => $item) {
+        if (isset($hashes[$index], $item['text'])) {
+            $translations[$hashes[$index]] = (string) $item['text'];
         }
+    }
 
-        $translations[(string) $item['id']] = (string) $item['text'];
+    if (empty($translations)) {
+        return new WP_Error(
+            'aitmt_yandex_translate_parse_error',
+            __('Yandex Translate returned an unexpected translation payload.', 'ait-multilingual-translate')
+        );
     }
 
     return $translations;
+}
+
+function aitmt_fallback_yandexgpt_translate_batch($segments, $source_language, $target_language)
+{
+    unset($source_language);
+    $api_key = aitmt_fallback_provider_key('yandexgpt');
+    $folder_id = aitmt_fallback_provider_setting('yandexgpt', 'folder_id');
+    if (empty($api_key) || empty($folder_id)) {
+        return new WP_Error('aitmt_missing_yandexgpt_credentials', __('YandexGPT API key and folder ID are required.', 'ait-multilingual-translate'));
+    }
+
+    $response = wp_remote_post(
+        'https://llm.api.cloud.yandex.net/foundationModels/v1/completion',
+        array(
+            'timeout' => aitmt_fallback_provider_timeout('yandexgpt', 60),
+            'headers' => array(
+                'Authorization' => 'Api-Key ' . $api_key,
+                'Content-Type' => 'application/json',
+            ),
+            'body' => wp_json_encode(
+                array(
+                    'modelUri' => 'gpt://' . $folder_id . '/' . aitmt_fallback_provider_model('yandexgpt'),
+                    'completionOptions' => array(
+                        'stream' => false,
+                        'temperature' => aitmt_fallback_translation_temperature(),
+                        'maxTokens' => '4096',
+                    ),
+                    'messages' => array(
+                        array(
+                            'role' => 'user',
+                            'text' => aitmt_fallback_provider_prompt($segments, $target_language),
+                        ),
+                    ),
+                )
+            ),
+        )
+    );
+    if (is_wp_error($response)) {
+        return $response;
+    }
+
+    $status = (int) wp_remote_retrieve_response_code($response);
+    $data = json_decode((string) wp_remote_retrieve_body($response), true);
+    if ($status < 200 || $status >= 300) {
+        $message = aitmt_fallback_extract_error_message(is_array($data) ? $data : array(), __('YandexGPT request failed.', 'ait-multilingual-translate'));
+        if (429 === $status) {
+            aitmt_fallback_set_provider_cooldown('yandexgpt', HOUR_IN_SECONDS);
+        }
+
+        return new WP_Error('aitmt_yandexgpt_error', $message, array('status' => $status));
+    }
+
+    $content = isset($data['result']['alternatives'][0]['message']['text']) ? (string) $data['result']['alternatives'][0]['message']['text'] : '';
+
+    return aitmt_fallback_parse_provider_translations($content, $segments, 'yandexgpt');
 }
 
 function aitmt_fallback_translation_table()
@@ -5742,7 +6460,7 @@ function aitmt_fallback_maybe_create_translation_table()
     update_option('aitmt_fallback_schema_version', $schema_version, false);
 }
 
-function aitmt_fallback_get_existing_translations($segments, $source_language, $target_language)
+function aitmt_fallback_get_existing_translations($segments, $source_language, $target_language, $allow_locale_fallback = true)
 {
     global $wpdb;
 
@@ -5785,6 +6503,24 @@ function aitmt_fallback_get_existing_translations($segments, $source_language, $
 
         if (in_array((string) ($row['source_type'] ?? ''), array('page_load', 'legacy_runtime'), true)) {
             AITMT_Runtime_Maintenance::record_usage($row);
+        }
+    }
+
+    if ($allow_locale_fallback) {
+        $base_language = AITMT_Locales::base($target_language);
+        $target_language = AITMT_Locales::normalize($target_language);
+
+        if ($base_language && $base_language !== $target_language) {
+            $missing_segments = array_diff_key($segments, $map);
+            if (!empty($missing_segments)) {
+                $base_translations = aitmt_fallback_get_existing_translations(
+                    $missing_segments,
+                    $source_language,
+                    $base_language,
+                    false
+                );
+                $map = array_replace($base_translations, $map);
+            }
         }
     }
 
@@ -6029,8 +6765,10 @@ function aitmt_fallback_processing_ttl()
 function aitmt_fallback_retry_limit()
 {
     $options = aitmt_fallback_options();
+    $limit = max(1, absint($options['retry_limit'] ?? 3));
+    $adapter = AITMT_Provider_Registry::get(aitmt_fallback_active_provider());
 
-    return max(1, absint($options['retry_limit'] ?? 3));
+    return $adapter ? max(1, min($limit, $adapter->get_retry_limit())) : $limit;
 }
 
 function aitmt_fallback_normalize_source_type($source_type)
@@ -6713,7 +7451,7 @@ function aitmt_fallback_process_queue($limit = 25, $external_lock = '')
     }
 
     try {
-        $limit = max(1, min(100, absint($limit)));
+        $limit = aitmt_fallback_provider_batch_limit('', $limit);
         $table = aitmt_fallback_translation_table_sql();
         if ('' === $table) {
             return array(
@@ -7085,6 +7823,13 @@ function aitmt_fallback_non_translatable_reason($text, $field_key = '')
     $text = trim((string) $text);
     $field_key = sanitize_key((string) $field_key);
     $length = aitmt_fallback_text_length($text);
+
+    // Request-local protected tokens must never reach a provider or the
+    // translation table. Their random component would create unstable hashes,
+    // and a provider could alter the token before byte-safe restoration.
+    if (class_exists('AITMT_Protected_Content') && AITMT_Protected_Content::is_placeholder($text)) {
+        return 'protected_placeholder';
+    }
 
     if ($length < 3) {
         return 'too_short';
@@ -8853,6 +9598,7 @@ function aitmt_fallback_onboarding_page()
     $options = aitmt_fallback_options();
     $languages = aitmt_fallback_languages();
     $source_language = (string) $options['source_language'];
+    $default_frontend_language = (string) $options['default_frontend_language'];
     $scan_result = get_option('aitmt_scan_result', array());
     $scan_result = is_array($scan_result) ? $scan_result : array();
     $queue_result = get_option('aitmt_queue_result', array());
@@ -8891,6 +9637,16 @@ function aitmt_fallback_onboarding_page()
                             <?php endforeach; ?>
                         </select>
                     </label>
+                    <label>
+                        <span><?php esc_html_e('Default frontend language', 'ait-multilingual-translate'); ?></span>
+                        <select name="aitmt_options[default_frontend_language]">
+                            <option value=""><?php esc_html_e('Same as source language', 'ait-multilingual-translate'); ?></option>
+                            <?php foreach ($languages as $code => $label) : ?>
+                                <option value="<?php echo esc_attr($code); ?>" <?php selected($default_frontend_language, $code); ?>><?php echo esc_html($label . ' (' . strtoupper($code) . ')'); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <p class="description"><?php esc_html_e('The root URL displays this language. It can differ from the language of the original content.', 'ait-multilingual-translate'); ?></p>
                     <input type="search" class="aitmt-fallback-language-search" placeholder="<?php esc_attr_e('Search languages...', 'ait-multilingual-translate'); ?>">
                     <div class="aitmt-fallback-language-grid">
                         <?php foreach ($languages as $code => $label) : ?>
@@ -8906,11 +9662,9 @@ function aitmt_fallback_onboarding_page()
                     <span class="aitmt-step-number">3</span>
                     <h3><?php esc_html_e('Provider', 'ait-multilingual-translate'); ?></h3>
                     <select name="aitmt_options[provider]">
-                        <option value="google_translate" <?php selected($options['provider'], 'google_translate'); ?>><?php esc_html_e('Google Translate', 'ait-multilingual-translate'); ?></option>
-                        <option value="openai" <?php selected($options['provider'], 'openai'); ?>><?php esc_html_e('OpenAI / ChatGPT', 'ait-multilingual-translate'); ?></option>
-                        <option value="deepl" <?php selected($options['provider'], 'deepl'); ?>><?php esc_html_e('DeepL', 'ait-multilingual-translate'); ?></option>
-                        <option value="gemini" <?php selected($options['provider'], 'gemini'); ?>><?php esc_html_e('Google Gemini', 'ait-multilingual-translate'); ?></option>
-                        <option value="grok" <?php selected($options['provider'], 'grok'); ?>><?php esc_html_e('Grok / xAI', 'ait-multilingual-translate'); ?></option>
+                        <?php foreach (AITMT_Provider_Registry::all() as $provider_id => $provider_adapter) : ?>
+                            <option value="<?php echo esc_attr($provider_id); ?>" <?php selected($options['provider'], $provider_id); ?>><?php echo esc_html($provider_adapter->get_name()); ?></option>
+                        <?php endforeach; ?>
                     </select>
                     <p class="description"><?php esc_html_e('Saved translations are reused. The provider is used only for queue items that still need translation.', 'ait-multilingual-translate'); ?></p>
                     <?php aitmt_fallback_render_provider_safety_assistant($options['provider']); ?>
@@ -8918,13 +9672,7 @@ function aitmt_fallback_onboarding_page()
                 <section class="aitmt-onboarding-step">
                     <span class="aitmt-step-number">4</span>
                     <h3><?php esc_html_e('API Keys', 'ait-multilingual-translate'); ?></h3>
-                    <div class="aitmt-form-grid">
-                        <label><span><?php esc_html_e('Google Translate API key', 'ait-multilingual-translate'); ?></span><input type="password" class="regular-text" name="aitmt_options[google_translate_api_key]" value="<?php echo esc_attr($options['google_translate_api_key']); ?>"></label>
-                        <label><span><?php esc_html_e('OpenAI API key', 'ait-multilingual-translate'); ?></span><input type="password" class="regular-text" name="aitmt_options[openai_api_key]" value="<?php echo esc_attr($options['openai_api_key']); ?>"></label>
-                        <label><span><?php esc_html_e('DeepL API key', 'ait-multilingual-translate'); ?></span><input type="password" class="regular-text" name="aitmt_options[deepl_api_key]" value="<?php echo esc_attr($options['deepl_api_key']); ?>"></label>
-                        <label><span><?php esc_html_e('Gemini API key', 'ait-multilingual-translate'); ?></span><input type="password" class="regular-text" name="aitmt_options[gemini_api_key]" value="<?php echo esc_attr($options['gemini_api_key']); ?>"></label>
-                        <label><span><?php esc_html_e('Grok API key', 'ait-multilingual-translate'); ?></span><input type="password" class="regular-text" name="aitmt_options[grok_api_key]" value="<?php echo esc_attr($options['grok_api_key']); ?>"></label>
-                    </div>
+                    <?php aitmt_fallback_render_provider_fields($options, true); ?>
                 </section>
                 <section class="aitmt-onboarding-step">
                     <span class="aitmt-step-number">7</span>
@@ -9704,6 +10452,10 @@ function aitmt_fallback_debugger_page()
             aitmt_fallback_render_debug_value('Provider model', aitmt_fallback_provider_model($provider), true);
             aitmt_fallback_render_debug_value('Translation Mode', aitmt_fallback_translation_mode_label(), true);
             aitmt_fallback_render_debug_value('Quality mode', aitmt_fallback_quality_mode_label(), true);
+            aitmt_fallback_render_debug_value('Parser pipeline version', AITMT_PIPELINE_VERSION, true);
+            aitmt_fallback_render_debug_value('Prompt version', AITMT_PROMPT_VERSION, true);
+            aitmt_fallback_render_debug_value('Protected content version', AITMT_Protected_Content::VERSION, true);
+            aitmt_fallback_render_debug_value('Cache configuration signature', aitmt_fallback_cache_configuration_signature(), true);
             aitmt_fallback_render_debug_value('Provider cooldown', aitmt_fallback_provider_cooldown_remaining($provider) ? aitmt_fallback_provider_cooldown_remaining($provider) . ' seconds' : 'none', !aitmt_fallback_provider_cooldown_remaining($provider));
             aitmt_fallback_render_debug_value('Provider daily characters', (string) aitmt_fallback_provider_chars_used($provider, gmdate('Ymd')), true);
             aitmt_fallback_render_debug_value('Provider monthly characters', (string) aitmt_fallback_provider_chars_used($provider, gmdate('Ym')), true);
@@ -9725,6 +10477,12 @@ function aitmt_fallback_debugger_page()
             aitmt_fallback_render_debug_value('Logged provider chars today', (string) absint($request_log_summary['today'] ?? 0), true);
             aitmt_fallback_render_debug_value('Logged provider chars this month', (string) absint($request_log_summary['month'] ?? 0), true);
             aitmt_fallback_render_debug_value('Saved translations', (string) aitmt_fallback_translation_count(), true);
+            $runtime_diagnostics = AITMT_Runtime_Maintenance::diagnostics_today();
+            aitmt_fallback_render_debug_value('Protected fragments today', (string) absint($runtime_diagnostics['protected_elements'] ?? 0), true);
+            aitmt_fallback_render_debug_value('Protection restore failures today', (string) absint($runtime_diagnostics['protected_restore_failed'] ?? 0), empty($runtime_diagnostics['protected_restore_failed']));
+            aitmt_fallback_render_debug_value('Runtime cache misses today', (string) absint($runtime_diagnostics['translation_cache_misses'] ?? 0), true);
+            aitmt_fallback_render_debug_value('Migration version', (string) get_option('aitmt_runtime_safety_migration_version', 0), !get_option('aitmt_migration_error', ''));
+            aitmt_fallback_render_debug_value('Pre-migration settings backup', false !== get_option('aitmt_options_backup_pre_0_4_0', false) ? 'available' : 'missing', false !== get_option('aitmt_options_backup_pre_0_4_0', false));
             aitmt_fallback_render_debug_value('Last error', $last_error ? $last_error : 'none', !$last_error);
             aitmt_fallback_render_debug_value('Extended file logging', $debug_file_enabled ? 'enabled' : 'disabled', !$debug_file_enabled ? null : true);
             aitmt_fallback_render_debug_value('Debug log file', $debug_log_path . ' (' . $debug_log_size . ')', $debug_file_enabled ? file_exists(dirname($debug_log_path)) : null);
@@ -10431,6 +11189,7 @@ function aitmt_fallback_settings_page()
 
     $languages = aitmt_fallback_languages();
     $source_language = (string) $options['source_language'];
+    $default_frontend_language = (string) $options['default_frontend_language'];
     $admin_mode = 'advanced' === (string) $options['admin_mode'] ? 'advanced' : 'basic';
     $last_error = get_option('aitmt_last_error', '');
     $debug_result = get_option('aitmt_debug_result', array());
@@ -10507,13 +11266,15 @@ function aitmt_fallback_settings_page()
 
         <nav class="aitmt-admin-tabs" aria-label="<?php esc_attr_e('AIT Multilingual Translate sections', 'ait-multilingual-translate'); ?>">
             <a href="#aitmt-general"><?php esc_html_e('General', 'ait-multilingual-translate'); ?></a>
-            <a href="#aitmt-languages"><?php esc_html_e('Languages', 'ait-multilingual-translate'); ?></a>
-            <a href="#aitmt-provider"><?php esc_html_e('Providers', 'ait-multilingual-translate'); ?></a>
+            <a href="#aitmt-languages"><?php esc_html_e('Languages & Locales', 'ait-multilingual-translate'); ?></a>
+            <a href="#aitmt-provider"><?php esc_html_e('Translation Providers', 'ait-multilingual-translate'); ?></a>
             <a href="#aitmt-switcher"><?php esc_html_e('Frontend Editor', 'ait-multilingual-translate'); ?></a>
+            <a class="aitmt-advanced-only" href="#aitmt-exclusions"><?php esc_html_e('Exclusions', 'ait-multilingual-translate'); ?></a>
+            <a class="aitmt-advanced-only" href="#aitmt-cache"><?php esc_html_e('Cache', 'ait-multilingual-translate'); ?></a>
             <a href="#aitmt-urls"><?php esc_html_e('SEO & URLs', 'ait-multilingual-translate'); ?></a>
             <a href="#aitmt-scan"><?php esc_html_e('Scanner', 'ait-multilingual-translate'); ?></a>
             <a class="aitmt-advanced-only" href="#aitmt-queue"><?php esc_html_e('Queue', 'ait-multilingual-translate'); ?></a>
-            <a class="aitmt-advanced-only" href="#aitmt-debug"><?php esc_html_e('Debugger', 'ait-multilingual-translate'); ?></a>
+            <a class="aitmt-advanced-only" href="#aitmt-debug"><?php esc_html_e('Diagnostics', 'ait-multilingual-translate'); ?></a>
             <a href="#aitmt-support"><?php esc_html_e('Support', 'ait-multilingual-translate'); ?></a>
             <a href="<?php echo esc_url(admin_url('admin.php?page=ait-multilingual-translate-translations')); ?>"><?php esc_html_e('Translations', 'ait-multilingual-translate'); ?></a>
         </nav>
@@ -10546,7 +11307,7 @@ function aitmt_fallback_settings_page()
             </div>
 
             <div class="aitmt-fallback-card" id="aitmt-languages">
-                <h2><?php esc_html_e('Languages', 'ait-multilingual-translate'); ?></h2>
+                <h2><?php esc_html_e('Languages & Locales', 'ait-multilingual-translate'); ?></h2>
             <table class="form-table" role="presentation">
                 <tr>
                     <th scope="row">
@@ -10562,6 +11323,22 @@ function aitmt_fallback_settings_page()
                             <?php endforeach; ?>
                         </select>
                         <p class="description"><?php esc_html_e('This is the language your original site content is written in. Auto uses the WordPress site language.', 'ait-multilingual-translate'); ?></p>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        <label for="aitmt-default-frontend-language"><?php esc_html_e('Default frontend language', 'ait-multilingual-translate'); ?></label>
+                    </th>
+                    <td>
+                        <select id="aitmt-default-frontend-language" name="aitmt_options[default_frontend_language]">
+                            <option value=""><?php esc_html_e('Same as source language', 'ait-multilingual-translate'); ?></option>
+                            <?php foreach ($languages as $code => $label) : ?>
+                                <option value="<?php echo esc_attr($code); ?>" <?php selected($default_frontend_language, $code); ?>>
+                                    <?php echo esc_html($label . ' (' . strtoupper($code) . ')'); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="description"><?php esc_html_e('The root URL displays this language without a prefix when default-language hiding is enabled. The original content language remains unchanged.', 'ait-multilingual-translate'); ?></p>
                     </td>
                 </tr>
                 <tr>
@@ -10586,17 +11363,15 @@ function aitmt_fallback_settings_page()
             </div>
 
             <div class="aitmt-fallback-card" id="aitmt-provider">
-                <h2><?php esc_html_e('AI Provider', 'ait-multilingual-translate'); ?></h2>
+                <h2><?php esc_html_e('Translation Providers', 'ait-multilingual-translate'); ?></h2>
                 <table class="form-table" role="presentation">
                 <tr>
                     <th scope="row"><?php esc_html_e('Provider', 'ait-multilingual-translate'); ?></th>
                     <td>
                         <select name="aitmt_options[provider]">
-                            <option value="openai" <?php selected($options['provider'], 'openai'); ?>><?php esc_html_e('OpenAI / ChatGPT', 'ait-multilingual-translate'); ?></option>
-                            <option value="gemini" <?php selected($options['provider'], 'gemini'); ?>><?php esc_html_e('Google Gemini', 'ait-multilingual-translate'); ?></option>
-                            <option value="grok" <?php selected($options['provider'], 'grok'); ?>><?php esc_html_e('Grok / xAI', 'ait-multilingual-translate'); ?></option>
-                            <option value="google_translate" <?php selected($options['provider'], 'google_translate'); ?>><?php esc_html_e('Google Translate', 'ait-multilingual-translate'); ?></option>
-                            <option value="deepl" <?php selected($options['provider'], 'deepl'); ?>><?php esc_html_e('DeepL', 'ait-multilingual-translate'); ?></option>
+                            <?php foreach (AITMT_Provider_Registry::all() as $provider_id => $provider_adapter) : ?>
+                                <option value="<?php echo esc_attr($provider_id); ?>" <?php selected($options['provider'], $provider_id); ?>><?php echo esc_html($provider_adapter->get_name()); ?></option>
+                            <?php endforeach; ?>
                         </select>
                         <p class="description"><?php esc_html_e('The provider used for new queue translations. Already saved manual/published translations are reused and are not sent again.', 'ait-multilingual-translate'); ?></p>
                         <div class="notice notice-info inline aitmt-memory-first">
@@ -10629,108 +11404,12 @@ function aitmt_fallback_settings_page()
                                 </div>
                             <?php endforeach; ?>
                         </div>
-                        <p class="description"><?php esc_html_e('Provider cards show active integrations plus planned architecture targets. Planned providers are documented but are not enabled until their API layer is added in a future release.', 'ait-multilingual-translate'); ?></p>
+                        <p class="description"><?php esc_html_e('Each card represents an active provider adapter. Open the matching settings panel below to configure and test it before saving.', 'ait-multilingual-translate'); ?></p>
                     </td>
                 </tr>
                 <tr>
-                    <th scope="row">
-                        <label for="aitmt-openai-api-key"><?php esc_html_e('OpenAI API key', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-openai-api-key" class="regular-text" type="password" name="aitmt_options[openai_api_key]" value="<?php echo esc_attr($options['openai_api_key']); ?>">
-                        <p class="description">
-                            <?php esc_html_e('Create a key in the OpenAI dashboard, then paste it here.', 'ait-multilingual-translate'); ?>
-                            <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Open API keys page', 'ait-multilingual-translate'); ?></a>
-                        </p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row">
-                        <label for="aitmt-openai-model"><?php esc_html_e('OpenAI model', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-openai-model" class="regular-text" type="text" name="aitmt_options[openai_model]" value="<?php echo esc_attr($options['openai_model']); ?>">
-                        <p class="description"><?php esc_html_e('Use a model available to your OpenAI account. If quota/billing is missing, the provider returns 429.', 'ait-multilingual-translate'); ?></p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row">
-                        <label for="aitmt-gemini-api-key"><?php esc_html_e('Gemini API key', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-gemini-api-key" class="regular-text" type="password" name="aitmt_options[gemini_api_key]" value="<?php echo esc_attr($options['gemini_api_key']); ?>">
-                        <p class="description">
-                            <?php esc_html_e('Create a Gemini key in Google AI Studio, then paste it here.', 'ait-multilingual-translate'); ?>
-                            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Open Google AI Studio API keys', 'ait-multilingual-translate'); ?></a>
-                        </p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row">
-                        <label for="aitmt-gemini-model"><?php esc_html_e('Gemini model', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-gemini-model" class="regular-text" type="text" name="aitmt_options[gemini_model]" value="<?php echo esc_attr($options['gemini_model']); ?>">
-                        <p class="description"><?php esc_html_e('For testing, use a small batch size because Gemini free tier limits can be very low.', 'ait-multilingual-translate'); ?></p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row">
-                        <label for="aitmt-grok-api-key"><?php esc_html_e('Grok API key', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-grok-api-key" class="regular-text" type="password" name="aitmt_options[grok_api_key]" value="<?php echo esc_attr($options['grok_api_key']); ?>">
-                        <p class="description">
-                            <?php esc_html_e('Create an xAI API key, then paste it here.', 'ait-multilingual-translate'); ?>
-                            <a href="https://console.x.ai/" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Open xAI Console', 'ait-multilingual-translate'); ?></a>
-                        </p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row">
-                        <label for="aitmt-grok-model"><?php esc_html_e('Grok model', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-grok-model" class="regular-text" type="text" name="aitmt_options[grok_model]" value="<?php echo esc_attr($options['grok_model']); ?>">
-                        <p class="description"><?php esc_html_e('Use a model enabled for your xAI account. A 403 usually means the key cannot access the selected model or billing is not ready.', 'ait-multilingual-translate'); ?></p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row">
-                        <label for="aitmt-google-translate-api-key"><?php esc_html_e('Google Translate API key', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-google-translate-api-key" class="regular-text" type="password" name="aitmt_options[google_translate_api_key]" value="<?php echo esc_attr($options['google_translate_api_key']); ?>">
-                        <p class="description">
-                            <?php esc_html_e('Uses Google Cloud Translation Basic v2. Enable Cloud Translation API in Google Cloud and use an API key with billing/quota configured.', 'ait-multilingual-translate'); ?>
-                            <a href="https://cloud.google.com/translate/docs/basic/translating-text" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Google docs', 'ait-multilingual-translate'); ?></a>
-                        </p>
-                        <p class="notice notice-warning inline aitmt-inline-warning">
-                            <?php esc_html_e('Google Cloud Translation API is billed by characters. Bulk translation can generate significant costs. Set Google Cloud quotas and use plugin character limits before running Translate All.', 'ait-multilingual-translate'); ?>
-                        </p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row">
-                        <label for="aitmt-deepl-api-key"><?php esc_html_e('DeepL API key', 'ait-multilingual-translate'); ?></label>
-                    </th>
-                    <td>
-                        <input id="aitmt-deepl-api-key" class="regular-text" type="password" name="aitmt_options[deepl_api_key]" value="<?php echo esc_attr($options['deepl_api_key']); ?>">
-                        <p class="description">
-                            <?php esc_html_e('DeepL has separate api-free.deepl.com and api.deepl.com endpoints. Pick the endpoint that matches your key.', 'ait-multilingual-translate'); ?>
-                            <a href="https://developers.deepl.com/api-reference/translate" target="_blank" rel="noopener noreferrer"><?php esc_html_e('DeepL docs', 'ait-multilingual-translate'); ?></a>
-                        </p>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row"><?php esc_html_e('DeepL plan', 'ait-multilingual-translate'); ?></th>
-                    <td>
-                        <select name="aitmt_options[deepl_plan]">
-                            <option value="free" <?php selected($options['deepl_plan'], 'free'); ?>><?php esc_html_e('api-free.deepl.com endpoint', 'ait-multilingual-translate'); ?></option>
-                            <option value="pro" <?php selected($options['deepl_plan'], 'pro'); ?>><?php esc_html_e('api.deepl.com endpoint', 'ait-multilingual-translate'); ?></option>
-                        </select>
-                        <p class="description"><?php esc_html_e('Match this setting to the endpoint assigned to your DeepL API key.', 'ait-multilingual-translate'); ?></p>
-                    </td>
+                    <th scope="row"><?php esc_html_e('Provider settings', 'ait-multilingual-translate'); ?></th>
+                    <td><?php aitmt_fallback_render_provider_fields($options); ?></td>
                 </tr>
                 <tr>
                     <th colspan="2" scope="row">
@@ -10749,7 +11428,7 @@ function aitmt_fallback_settings_page()
                             <?php endforeach; ?>
                         </select>
                         <p class="description"><?php esc_html_e('Tone of Voice affects AI-based translations only. Use Neutral mode for accurate translation, SEO mode for search-oriented content, and eCommerce mode for product pages.', 'ait-multilingual-translate'); ?></p>
-                        <p class="description"><?php esc_html_e('Tone of Voice is applied only to prompt-based AI providers. In this Public Beta that means OpenAI, Gemini, and Grok/xAI; planned Claude, Mistral, DeepSeek, and similar AI providers will use the same setting when their API layers are added. Google Translate and DeepL ignore this setting.', 'ait-multilingual-translate'); ?></p>
+                        <p class="description"><?php esc_html_e('Tone of Voice is applied to prompt-based AI providers: OpenAI, Gemini, Grok/xAI, Claude, YandexGPT, Mistral, DeepSeek, Qwen, and Baidu Qianfan. Google Translate, DeepL, and Yandex Translate ignore this setting.', 'ait-multilingual-translate'); ?></p>
                     </td>
                 </tr>
                 <tr>
@@ -10781,7 +11460,7 @@ function aitmt_fallback_settings_page()
                         <p class="description"><?php esc_html_e('Cheap is recommended for Public Beta testing. Balanced and Premium are guidance modes for choosing provider models; custom model fields still remain under your control.', 'ait-multilingual-translate'); ?></p>
                     </td>
                 </tr>
-                <tr class="aitmt-advanced-only">
+                <tr class="aitmt-advanced-only" id="aitmt-cache">
                     <th scope="row"><?php esc_html_e('Recommended default models', 'ait-multilingual-translate'); ?></th>
                     <td>
                         <div class="aitmt-model-recommendations">
@@ -10867,14 +11546,16 @@ function aitmt_fallback_settings_page()
                         <label for="aitmt-runtime-max-length"><?php esc_html_e('Maximum runtime text length', 'ait-multilingual-translate'); ?></label><br>
                         <input id="aitmt-runtime-max-length" type="number" min="50" max="5000" step="50" name="aitmt_options[runtime_max_text_length]" value="<?php echo esc_attr((string) $options['runtime_max_text_length']); ?>">
 
+                        <div id="aitmt-exclusions">
                         <p><label for="aitmt-runtime-excluded-paths"><?php esc_html_e('Excluded URL paths (one per line)', 'ait-multilingual-translate'); ?></label></p>
                         <textarea id="aitmt-runtime-excluded-paths" class="large-text code" rows="5" name="aitmt_options[runtime_excluded_paths]"><?php echo esc_textarea($options['runtime_excluded_paths']); ?></textarea>
                         <p><label for="aitmt-runtime-excluded-selectors"><?php esc_html_e('Excluded selectors (class, ID, tag, or [attribute])', 'ait-multilingual-translate'); ?></label></p>
                         <textarea id="aitmt-runtime-excluded-selectors" class="large-text code" rows="4" name="aitmt_options[runtime_excluded_selectors]"><?php echo esc_textarea($options['runtime_excluded_selectors']); ?></textarea>
                         <p><label for="aitmt-runtime-excluded-source-types"><?php esc_html_e('Excluded source types (comma or line separated)', 'ait-multilingual-translate'); ?></label></p>
                         <textarea id="aitmt-runtime-excluded-source-types" class="large-text code" rows="3" name="aitmt_options[runtime_excluded_source_types]"><?php echo esc_textarea($options['runtime_excluded_source_types']); ?></textarea>
+                        </div>
                         <p class="description"><?php esc_html_e('Runtime requests use per-string locks, a page-content signature, translation memory, and a separate usage table. Cart, checkout, account, AJAX, REST, previews, filters, hidden nodes, scripts, styles, and technical values are excluded.', 'ait-multilingual-translate'); ?></p>
-                        <p><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=ait-multilingual-translate-database')); ?>"><?php esc_html_e('Open Database Maintenance', 'ait-multilingual-translate'); ?></a></p>
+                        <p><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=ait-multilingual-translate-database')); ?>"><?php esc_html_e('Review or clear runtime cache safely', 'ait-multilingual-translate'); ?></a></p>
                     </td>
                 </tr>
                 <tr class="aitmt-advanced-only">
@@ -11117,6 +11798,10 @@ function aitmt_fallback_settings_page()
                 aitmt_fallback_render_debug_value('Provider model', aitmt_fallback_provider_model($active_provider), true);
                 aitmt_fallback_render_debug_value('Translation Mode', aitmt_fallback_translation_mode_label(), true);
                 aitmt_fallback_render_debug_value('Quality mode', aitmt_fallback_quality_mode_label(), true);
+                aitmt_fallback_render_debug_value('Parser pipeline version', AITMT_PIPELINE_VERSION, true);
+                aitmt_fallback_render_debug_value('Prompt version', AITMT_PROMPT_VERSION, true);
+                aitmt_fallback_render_debug_value('Protected content version', AITMT_Protected_Content::VERSION, true);
+                aitmt_fallback_render_debug_value('Cache configuration signature', aitmt_fallback_cache_configuration_signature(), true);
                 aitmt_fallback_render_debug_value('Provider cooldown', aitmt_fallback_provider_cooldown_remaining($active_provider) ? aitmt_fallback_provider_cooldown_remaining($active_provider) . ' seconds' : 'none', !aitmt_fallback_provider_cooldown_remaining($active_provider));
                 aitmt_fallback_render_debug_value('Provider daily characters', (string) aitmt_fallback_provider_chars_used($active_provider, gmdate('Ymd')), true);
                 aitmt_fallback_render_debug_value('Provider monthly characters', (string) aitmt_fallback_provider_chars_used($active_provider, gmdate('Ym')), true);
@@ -11136,8 +11821,14 @@ function aitmt_fallback_settings_page()
             aitmt_fallback_render_debug_value('Retry limit', (string) aitmt_fallback_retry_limit(), true);
             $request_log_summary = aitmt_fallback_provider_request_log_summary();
             aitmt_fallback_render_debug_value('Logged provider chars today', (string) absint($request_log_summary['today'] ?? 0), true);
-            aitmt_fallback_render_debug_value('Logged provider chars this month', (string) absint($request_log_summary['month'] ?? 0), true);
+                aitmt_fallback_render_debug_value('Logged provider chars this month', (string) absint($request_log_summary['month'] ?? 0), true);
                 aitmt_fallback_render_debug_value('Saved translations', (string) aitmt_fallback_translation_count(), true);
+                $runtime_diagnostics = AITMT_Runtime_Maintenance::diagnostics_today();
+                aitmt_fallback_render_debug_value('Protected fragments today', (string) absint($runtime_diagnostics['protected_elements'] ?? 0), true);
+                aitmt_fallback_render_debug_value('Protection restore failures today', (string) absint($runtime_diagnostics['protected_restore_failed'] ?? 0), empty($runtime_diagnostics['protected_restore_failed']));
+                aitmt_fallback_render_debug_value('Runtime cache misses today', (string) absint($runtime_diagnostics['translation_cache_misses'] ?? 0), true);
+                aitmt_fallback_render_debug_value('Migration version', (string) get_option('aitmt_runtime_safety_migration_version', 0), !get_option('aitmt_migration_error', ''));
+                aitmt_fallback_render_debug_value('Pre-migration settings backup', false !== get_option('aitmt_options_backup_pre_0_4_0', false) ? 'available' : 'missing', false !== get_option('aitmt_options_backup_pre_0_4_0', false));
                 aitmt_fallback_render_debug_value('Last error', $last_error ? $last_error : 'none', !$last_error);
                 ?>
             </table>

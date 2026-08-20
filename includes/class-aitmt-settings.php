@@ -257,7 +257,7 @@ final class AITMT_Settings
                                     <select name="<?php echo esc_attr(self::OPTION); ?>[provider]">
                                         <option value="openai" selected><?php esc_html_e('OpenAI / ChatGPT', 'ait-multilingual-translate'); ?></option>
                                     </select>
-                                    <p class="description"><?php esc_html_e('Claude, Gemini, and Grok can be added as providers after this first version.', 'ait-multilingual-translate'); ?></p>
+                                    <p class="description"><?php esc_html_e('Configure only the providers you plan to use. Provider requests are sent only after you save a key and start a translation action.', 'ait-multilingual-translate'); ?></p>
                                 </td>
                             </tr>
                             <tr>

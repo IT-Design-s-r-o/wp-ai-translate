@@ -12,6 +12,8 @@ final class AITMT_Output_Buffer
         'noscript',
         'code',
         'pre',
+        'kbd',
+        'samp',
         'textarea',
         'svg',
         'canvas',
@@ -58,6 +60,13 @@ final class AITMT_Output_Buffer
             return $html;
         }
 
+        $protected = AITMT_Protected_Content::protect($html);
+        if (empty($protected['valid'])) {
+            return $html;
+        }
+
+        $protected_html = (string) $protected['html'];
+
         $target_language = AITMT_Router::current_language();
         $source_language = AITMT_Settings::source_language();
 
@@ -67,7 +76,7 @@ final class AITMT_Output_Buffer
 
         $dom = new DOMDocument('1.0', 'UTF-8');
         $previous = libxml_use_internal_errors(true);
-        $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html);
+        $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?>' . $protected_html);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
@@ -98,13 +107,13 @@ final class AITMT_Output_Buffer
         }
 
         if (empty($segments)) {
-            return $html;
+            return AITMT_Protected_Content::restore($dom->saveHTML(), $protected);
         }
 
         $translations = AITMT_Translator::translate_segments($segments, $target_language, 'html');
 
         if (empty($translations)) {
-            return $html;
+            return AITMT_Protected_Content::restore($dom->saveHTML(), $protected);
         }
 
         foreach ($text_nodes as $item) {
@@ -125,7 +134,7 @@ final class AITMT_Output_Buffer
             }
         }
 
-        return $dom->saveHTML();
+        return AITMT_Protected_Content::restore($dom->saveHTML(), $protected);
     }
 
     private static function should_translate_request(): bool
@@ -184,7 +193,10 @@ final class AITMT_Output_Buffer
             $original = $node->nodeValue ?? '';
             $source = AITMT_Translations::normalize_text((string) $original);
 
-            if (AITMT_Translator::is_translatable_text($source)) {
+            if (
+                !(class_exists('AITMT_Protected_Content') && AITMT_Protected_Content::is_placeholder($source))
+                && AITMT_Translator::is_translatable_text($source)
+            ) {
                 $text_nodes[] = array(
                     'node' => $node,
                     'original' => (string) $original,
@@ -212,7 +224,10 @@ final class AITMT_Output_Buffer
             }
 
             $source = AITMT_Translations::normalize_text($node->getAttribute($attribute));
-            if (!AITMT_Translator::is_translatable_text($source)) {
+            if (
+                (class_exists('AITMT_Protected_Content') && AITMT_Protected_Content::is_placeholder($source))
+                || !AITMT_Translator::is_translatable_text($source)
+            ) {
                 continue;
             }
 
