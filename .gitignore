@@ -8,3 +8,13 @@ vendor/
 .env
 .idea/
 .vscode/
+*.daf
+*.sql
+*.sql.gz
+*.sqlite*
+*_installer.php
+acceptance-*/
+*-lab/
+backups/
+private/
+.env.*

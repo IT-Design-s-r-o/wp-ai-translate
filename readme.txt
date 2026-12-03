@@ -4,41 +4,30 @@ Donate link: https://wp-ai.itdesign.biz/support-development/
 Tags: translation, ai, multilingual, ecommerce, localization
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 0.4.0
+Stable tag: 0.4.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI multilingual translation with saved translations, SEO URLs, frontend editing, queues, and WooCommerce/Elementor compatibility.
+Translate pages, Elementor content and WooCommerce products with translation memory, a background queue and controls for provider usage.
 
 == Description ==
 
-AIT Multilingual Translate helps site owners translate WordPress content with AI and machine translation providers while saving translations locally for reuse.
+Choose what to translate, review the queue and keep the results in WordPress. Start with one published page and one target language before translating the rest of the site.
 
-The plugin is currently available as a Public Beta Build. Please make a backup before bulk translating production websites.
+= Choose what to translate =
 
-Language flag icons are bundled locally from the MIT-licensed lipis/flag-icons project. No external request is made to load flag images.
+Scan published pages and posts, individual Elementor widget fields, WooCommerce products and product categories. Include navigation labels, selected attributes or supported SEO metadata when needed. Scanner Preview shows the source object and field. Exclude a field or an entire object without deleting its saved translations.
 
-= Key features =
+= Manage provider usage =
 
-* Select source and target languages.
-* Translate with OpenAI, Google Translate, DeepL, Gemini, Grok/xAI, Claude, Yandex Translate, YandexGPT, Mistral AI, DeepSeek, Qwen, or Baidu Qianfan.
-* Choose a global Translation Mode / Tone of Voice for AI providers such as SEO Optimized, Marketing, eCommerce, Technical, Legal, Luxury Brand, Friendly, or Custom Prompt.
-* Use AI Cost Optimization settings for Cheap, Balanced, or Premium model guidance, temperature control, request limits, token estimates, cache hits, and duplicate-skipped statistics.
-* Store translations locally and reuse them until source text changes.
-* Scan posts, pages, products, menus, widgets, taxonomy terms, SEO meta, and public custom fields.
-* Process translation work in a queue so visitors do not wait for provider calls.
-* Edit saved translations from the frontend as an administrator.
-* Manage translations in a searchable Translation Matrix.
-* Export and import translations as CSV, PO, or MO files.
-* Add language switchers with shortcodes, widgets, Elementor, WordPress menus, header, or footer placement.
-* Use directory URLs such as `/ka/about/` or query URLs such as `/about/?lang=ka`.
-* Includes WooCommerce product and category URL compatibility helpers.
-* Includes a debugger, route diagnostics, safe log export, and provider test tools.
+Choose Google Cloud Translation or another provider. Review pending jobs and characters, set limits and run the queue manually or with WP-Cron. Pause and resume from the dashboard. Estimates do not account for all provider credits or charges.
 
-= Public Beta =
+= Review and publish =
 
-AIT Multilingual Translate is still under active testing. Bulk translation can consume provider quota and should be tested on staging first. The plugin stores API keys in WordPress options unless you define keys in `wp-config.php`.
+Translation memory reuses a saved translation for matching source text and target language. Review machine translations in the Translation Matrix, edit them on the frontend as an administrator, or import and export CSV, PO and MO files. Visitors can switch language using a menu, shortcode, widget or Elementor switcher. Flag images are bundled locally.
+
+This is a public beta. Test your theme, dynamic content and store on staging; machine translations may need human editing.
 
 = Trademark notice =
 
@@ -46,9 +35,9 @@ WooCommerce and Elementor are trademarks of their respective owners. This plugin
 
 = External services =
 
-AIT Multilingual Translate can connect to external translation providers. No provider is contacted unless you configure a provider key and start a provider test, queue process, background queue run, or on-page translation request.
+No keys are bundled. Provider tests, manual or enabled background runs, and optional on-page translation use the credentials you configure.
 
-For all providers, the plugin may send source text strings, source language, target language, provider model/endpoint selection, and request metadata required by the provider. API keys are sent only to the selected provider endpoint and are not shown in the debugger or public output.
+Requests to the selected provider include source strings, languages, credentials and any required model, region or routing metadata.
 
 OpenAI:
 
@@ -125,299 +114,92 @@ Baidu Qianfan:
 
 == Installation ==
 
-1. Upload the `ait-multilingual-translate` folder to `/wp-content/plugins/` or install the ZIP through **Plugins > Add New > Upload Plugin**.
-2. Activate **AIT Multilingual Translate**.
-3. Open **AI Translate** in the WordPress admin menu.
-4. Choose source and target languages.
-5. Select a provider and add the provider API key.
-6. Run the scanner to collect site strings.
-7. Process the translation queue.
-8. Add a language switcher using `[aitmt_language_switcher]`, a widget, Elementor, or a WordPress menu item.
+1. Back up the site. In Plugins > Add New > Upload Plugin, select the installation ZIP and activate AIT Multilingual Translate.
+2. Open AI Translate > Setup Wizard. Choose the language of the original content and one target language.
+3. To use machine translation, configure a provider key and set request and character limits. Also configure quotas in the provider account. A key is not required for manual translation.
+4. Open Scanner, select sources and preview the strings. Review the estimate before starting Translate website. Enable background processing only when you are ready.
+5. Review the results in Translations. Add a menu switcher or the [aitmt_language_switcher] shortcode and check the translated page as a visitor.
 
 == Frequently Asked Questions ==
 
-= Does AIT Multilingual Translate translate pages on every visit? =
+= Will a visitor trigger a paid request? =
 
-No. The recommended workflow is to scan strings, process them in the queue, save translations locally, and serve saved translations to visitors.
+Page-load translation is off by default. In the recommended workflow the queue prepares translations and visitors see the saved results. Enabling page-load translation or background processing can generate provider traffic.
 
-= Can I use the plugin without an AI provider? =
+= Do local limits guarantee free translation? =
 
-Yes. You can scan strings and manually edit translations in the Translation Matrix. Provider translation requires a provider API key.
+No. Local limits apply to this installation, not other applications using the same account. Set provider-side quotas and billing alerts, start with a small batch, and check actual usage in your provider console.
 
-= Does the plugin support WooCommerce? =
+= Can I work without a provider key? =
 
-The Public Beta Build includes WooCommerce product and product-category URL compatibility helpers and scanner coverage for product content. Always test stores on staging before bulk translation.
+Yes. Scan the site and enter or import your own translations in the Translation Matrix. An API key is needed only for provider-assisted translation.
 
-= Where are translations stored? =
+= What happens when I exclude an Elementor field or product? =
 
-Translations are stored in a custom WordPress database table named with the site prefix, usually `wp_aitmt_translations`.
+Scanner exclusions control future collection. They do not delete existing manual or published translation memory. Use Scanner Preview to include the field or object again.
 
-= Are API keys visible in logs? =
+= How do I check a translated page? =
 
-The debugger masks provider keys. Safe debug exports redact secrets and sensitive data before inclusion in reports.
+Add a language switcher, open a published page as a visitor and choose the target language. Check menus, product attributes and SEO text separately; not every string generated by a theme or third-party widget is a scanner source.
 
-= Can I define API keys in wp-config.php? =
+= Where are credentials and translations kept? =
 
-Yes. Supported constants are `AITMT_OPENAI_API_KEY`, `AITMT_GEMINI_API_KEY`, `AITMT_GROK_API_KEY`, `AITMT_GOOGLE_TRANSLATE_API_KEY`, `AITMT_DEEPL_API_KEY`, `AITMT_CLAUDE_API_KEY`, `AITMT_YANDEX_TRANSLATE_API_KEY`, `AITMT_YANDEXGPT_API_KEY`, `AITMT_MISTRAL_API_KEY`, `AITMT_DEEPSEEK_API_KEY`, `AITMT_QWEN_API_KEY`, and `AITMT_BAIDU_API_KEY`.
+Translations are stored in the WordPress database. Provider credentials can be configured in plugin settings or through supported wp-config.php constants. Review diagnostic exports before sharing them.
 
 == Screenshots ==
 
-1. Dashboard with Public Beta notice and quick setup areas.
-2. Setup Wizard for languages, providers, API keys, scanning, and frontend editor.
-3. Translation Matrix with search, status filters, pagination, and bulk save.
-4. Scanner and queue controls for collecting and translating strings in batches.
-5. Frontend editor toolbar and modal for administrator translation corrections.
-6. Elementor language switcher widget controls.
-7. WordPress menu language switcher setup.
-8. Debugger with provider test, route diagnostics, queue status, and safe log export.
+1. Dashboard overview with translation progress and character budget.
+2. Language settings for the original content and target languages.
+3. Translation provider settings and account configuration.
+4. Budget and automation settings for requests and background work.
+5. Translation Matrix for reviewing saved translations by language.
+6. Scanner queue estimate and budget confirmation before translation.
+7. Tools & Support, including optional support for plugin development.
+8. A translated Elementor page viewed as a visitor in Georgian.
 
 == Changelog ==
 
-= 0.4.0 =
+= 0.4.7 =
+* Isolate suspect Google queue results when response order is reliable. Retain accepted translations and the request's character reservation.
+* Follow public discovery and confirmed additions without reloading. Monitor worker progress without starting a provider request.
+* Review and explicitly remove records for a disabled language in Database Maintenance.
 
-* Added protected-content placeholders that preserve scripts, styles, templates, code samples, shortcodes, comments, PHP fragments, and template syntax byte-for-byte.
-* Added recursive no-translate exclusions and regional locale handling with exact-locale lookup plus base-language fallback.
-* Added a separate default frontend language while keeping the original content language unchanged.
-* Added Claude, Yandex Translate, YandexGPT, Mistral AI, DeepSeek, Qwen, and Baidu Qianfan provider adapters with unsaved connection testing.
-* Added provider credential constants, model and region settings, configuration signatures, migration backup, and cache diagnostics.
-* Added canonical and hreflang output for enabled language variants.
-* Added dependency-free regression tests and mocked WordPress HTTP adapter tests that never contact provider services.
-* Improved Google Translate key handling by sending the key in an HTTP header instead of the request URL.
+= 0.4.6 =
+* Public HTML discovery requests the source language explicitly and checks a fresh, non-cacheable response.
+* Verify the configured posts index and shop archive; continue discovery beyond the first catalog batch.
 
-= 0.3.40 =
+= 0.4.5 =
+* Diagnostic build: show why anonymous HTML verification failed without recording the response or following redirects.
+* Correct sentence punctuation filtering and idle queue progress. No automatic recovery or retranslation on upgrade.
 
-* Added opt-in Database Maintenance with grouped statistics, dry runs, confirmation gates, and bounded cleanup batches.
-* Added WP-CLI maintenance commands and a separate runtime cache usage table.
-* Disabled page-load provider translation and runtime database storage by default.
-* Added runtime request locks, page signatures, normalized hashing, legacy hash lookup, source type validation, and cache capacity controls.
-* Limited runtime DOM processing to visible human-readable content and blocked private WooCommerce, AJAX, REST, preview, feed, XML, sitemap, script, style, hidden, and technical data.
-* Changed legacy writes to atomic inserts that preserve published, manual, imported, and draft translations.
-* Replaced unbounded page-load queue deletion with resumable batches.
+= 0.4.4 =
+* Separate anonymous runtime collection and queue processing from synchronous translation.
+* Preview public HTML and confirm recovery of rediscovered skipped jobs without resetting Translation Memory.
+* Distinguish queue progress from site coverage. Protect private commerce pages and redact credential-bearing diagnostics.
 
-= 0.3.39 =
+= 0.4.3 =
+* Group queue jobs by enabled language route and resume authorized work after temporary limits.
+* Restore optional donation links on the plugin dashboard, Tools & Support and Installed Plugins. Preserve saved donation URLs when unrelated settings are updated.
+* Reserve provider budget before dispatch and recheck scanner-owned post fields before translation.
+* Add a translation dashboard, a Google quota preset and a Tools & Support menu.
+* Refresh language-specific LiteSpeed cache entries after publishing or editing translations. Translate supported SEO description and title metadata.
+* Preserve the original PHP upload path for translation imports and use finalized attachment metadata for alt text and captions.
 
-* Added safe-by-default provider pricing notices, setup assistants, quota/budget guidance, and API cost estimator UI.
-* Changed new-install defaults to conservative plugin-side character limits, smaller batches, and disabled background/page-load translation behavior.
-* Improved target-language search so language codes such as `ru` match the correct language.
-* Added free-quota recommendations and provider documentation shortcuts inside the provider configuration UI.
-* Improved onboarding and setup wizard messaging for safer provider setup, staging-first testing, and small-batch translation.
-* Improved frontend translation/editor guidance around saved translations, cache hits, and provider-assisted translation.
-* Improved scanner, translation matrix, and documentation messaging around queue safety, cleanup, and cost-conscious workflows.
-* Improved performance guidance by emphasizing Translation Memory, deduplication, conservative batches, and disabled expensive automation defaults for new installs.
-
-= 0.3.38 =
-
-* Clarified queue source reporting by separating queued characters from historical total characters.
-* Added a guarded page-load queue cleanup action for sites where page-load collection was previously enabled.
-* Added a production warning when page-load collection is enabled.
-
-= 0.3.37 =
-
-* Added a guarded cleanup action for technical/non-translatable queued rows such as data URIs, base64 payloads, URLs, hashes, IDs, JSON/settings data, asset paths, and code fragments.
-* Added skipped-string diagnostics with top rejection reasons and technical samples.
-* Blocked Translate All when queued rows contain unknown or technical/non-translatable items.
-* Improved Translate All estimates with blocked technical rows/characters separated from billable unique source strings and target-language jobs.
-* Added unsafe page-load guards for customizer, Elementor preview, WooCommerce cart/checkout/add-to-cart/remove-item, filter, sort, and preview requests.
-* Prevented source_type=unknown rows from being created when source metadata cannot be determined.
-
-= 0.3.36 =
-
-* Blocked unsafe `source_type=unknown` queued rows from provider processing.
-* Added a Queue Debug Report with top source types, object IDs, field keys, target-language counts, duplicate hashes, and longest queued strings.
-* Added a guarded cleanup action for queued rows with missing/unknown source metadata.
-* Improved Translate All estimates to separate total queued rows, unique source strings, target-language jobs, billable characters, and per-language character totals.
-* Tightened scanner guards for technical strings, JSON/settings data, classes, URLs, hashes, short values, and oversized strings.
-
-= 0.3.35 =
-
-* Added queue lock and processing status safeguards for translation batches.
-* Added retry limits and failed status for problematic queued translations.
-* Added Translate All cost estimate and explicit confirmation before bulk processing.
-* Added provider usage logging and source reporting for queued translations.
-* Changed new-install defaults so page-load translation, background processing, and scan-on-save stay disabled until explicitly enabled.
-* Narrowed Elementor scanning to visible human-readable fields.
-* Added Google Cloud Translation API billing warning and safer local quota defaults.
-
-= 0.3.34 =
-
-* Updated DeepL Terms and Privacy Policy URLs in readme.txt for WordPress.org review.
-
-= 0.3.33 =
-
-* Renamed public plugin branding to AIT Multilingual Translate.
-* Removed WordPress.org restricted/trademark-sensitive wording from the public plugin name.
-* Reworked internal prefixing from wpait/WPAIT toward aitmt/AITMT naming.
-* Removed custom updater / self-update override logic for WordPress.org compliance.
-* Improved WordPress enqueue handling for JavaScript and CSS.
-* Improved external services disclosure in readme.txt.
-* Removed or corrected broken external service legal/privacy links.
-* Improved plugin directory/path handling using WordPress helper functions.
-* Improved output buffering lifecycle.
-* Improved output escaping in frontend/admin rendering.
-* Restored target language search in the dashboard and setup wizard after the public prefix cleanup.
-* Restored frontend language switcher styling for shortcode, Elementor widget, automatic placement, and WordPress menu output.
-* Restored frontend editor editable text detection and AJAX actions after the final `aitmt` prefix rename.
-* Tested the updated package with Plugin Check.
-* Prepared updated ZIP package for WordPress.org review.
-
-= 0.3.32 =
-
-* Renamed the final WordPress.org submission package to AIT Multilingual Translate.
-* Updated the plugin slug, folder, ZIP name, and text domain to `ait-multilingual-translate`.
-* Removed beta self-update/repair updater hooks for WordPress.org compliance.
-* Updated external-services disclosure and generated log directory handling.
-* Added explicit output-buffer shutdown handling for review safety.
-
-= 0.3.31 =
-
-* Renamed the public WordPress.org plugin name to AIT Multilingual Translate.
-* Updated the submission slug and package root to `ait-multilingual-translate`.
-* Updated the text domain and language template filename for WordPress.org language-pack readiness.
-* Updated public-facing branding, readme text, and WordPress.org trademark wording.
-* Kept internal prefixes, option names, database tables, shortcodes, translation engine, queue, scanner, routing, Elementor widget, frontend editor, and WooCommerce compatibility logic unchanged.
-
-= 0.3.30 =
-
-* Added AI Cost Optimization settings for quality mode, temperature, request character limits, estimated per-request cost limits, model guidance, and token/cost statistics.
-* Added safe deduplication before provider requests and translation-memory cache-hit handling for frontend auto-translate.
-* Added provider capability cards for active providers and planned architecture targets without enabling unfinished provider API integrations.
-* Loaded the WordPress text domain for language-pack readiness and disabled the older internal dictionary fallback.
-* Updated the public package slug to `ait-multilingual-translate`.
-* Kept translation engine, queue architecture, scanner collection logic, routing, WooCommerce handling, translation matrix, and language switcher behavior unchanged.
-
-= 0.3.29 =
-
-* Finalized the Translation Style / Tone of Voice settings section for the Public Beta release.
-* Added Translation Mode visibility to Scanner and Queue statistics.
-* Documented that per content type modes are planned for a future release while the current build uses Global Translation Mode.
-* Kept translation engine, queue architecture, scanner collection logic, routing, WooCommerce handling, translation matrix, and language switcher behavior unchanged.
-
-= 0.3.28 =
-
-* Added a Scanner and Queue "Translate All" action that processes queued translations in safe provider batches with quota/time-limit guidance.
-* Finalized Global Translation Mode / Tone of Voice UI copy and server-side custom instruction length protection.
-* Kept translation engine, queue architecture, scanner collection logic, routing, WooCommerce handling, translation matrix, and language switcher behavior unchanged.
-
-= 0.3.27 =
-
-* Fixed admin asset loading for all plugin subpages after the public slug change.
-* Replaced the remaining public Elementor switcher label that used a previous public label.
-* Updated the modular settings link to the new top-level admin page.
-* Kept translation engine, queue, scanner, routing, WooCommerce handling, translation matrix, and language switcher behavior unchanged.
-
-= 0.3.26 =
-
-* Prepared the public WordPress.org package name, metadata, and build structure for AIT Multilingual Translate.
-* Added Translation Mode / Tone of Voice settings for prompt-based AI providers.
-* Switched default OpenAI model to `gpt-4o-mini` and Grok default to a lightweight model where available.
-* Hardened custom-table SQL and local file handling for WordPress.org Plugin Check compatibility.
-* Kept translation engine, queue, scanner, routing, WooCommerce handling, translation matrix, and language switcher behavior unchanged.
-
-= 0.3.25 =
-
-* Added secure frontend editor Auto Translate so administrators can request an AI/provider translation inside the edit modal, review it, and save manually.
-* Improved frontend editor modal loading state, textarea auto-resize, mobile spacing, and provider error messaging.
-* Kept translation engine, queue, scanner, routing, WooCommerce handling, translation matrix, and language switcher behavior unchanged.
-
-= 0.3.24 =
-
-* Replaced remaining `parse_url()` calls with WordPress `wp_parse_url()` for Plugin Check compatibility.
-* Added translator comments and documented safe internal HTML output paths.
-* Improved uninstall variable prefixing for WordPress Coding Standards.
-* Kept translation engine, queue, scanner, routing, WooCommerce handling, and language switcher behavior unchanged.
-
-= 0.3.23 =
-
-* Public Beta Build prepared for WordPress.org submission.
-* Added WordPress.org `readme.txt`.
-* Added GPL license file and plugin header license metadata.
-* Replaced earlier beta wording with "Public Beta Build".
-* Hardened uninstall table-name handling.
-* Preserved translation engine, queue processing, scanner, routing, provider logic, frontend editor, WooCommerce compatibility, Elementor widget logic, and language switcher core logic.
-
-= 0.3.22 =
-
-* Added menu language switcher anchor protection for themes that rewrite menu links.
-
-= 0.3.21 =
-
-* Prevented the frontend language URL rewriter from overwriting WordPress menu language switcher links.
-
-= 0.3.20 =
-
-* Improved menu language switcher behavior for current-language switcher items.
+Earlier changes are listed in CHANGELOG.md in the plugin package.
 
 == Upgrade Notice ==
 
-= 0.4.0 =
-Adds protected-content restoration, regional locales, a separate frontend default language, and seven provider adapters. Back up settings and test provider credentials on staging before production use.
+= 0.4.7 =
+Existing translations and budget history are retained. A previously failed worker does not restart automatically. Review the remaining budget before explicitly restarting it.
 
-= 0.3.40 =
-Adds disabled-by-default runtime storage, request locks, safer visible-text extraction, and opt-in batched database maintenance for large translation tables.
+= 0.4.6 =
+Restart any open public HTML preview. Existing translations and provider budgets are retained.
 
-= 0.3.39 =
-Adds safer API defaults and provider pricing guidance to help prevent unexpected translation costs.
+= 0.4.5 =
+Repeat the public HTML preview to collect verification reasons. Old previews contain no reason codes. This diagnostic build does not change provider limits or start translation.
 
-= 0.3.38 =
+= 0.4.4 =
+Back up the database. On Scanner, preview public pages and review the estimate before confirming recovery. Updating does not requeue skipped translations automatically.
 
-Clarifies queue source reporting and adds a guarded page-load queue cleanup action for sites where page-load collection was previously enabled.
-
-= 0.3.37 =
-
-Adds queue safety guards and cleanup tools to prevent technical strings or unknown source rows from being sent to translation providers.
-
-= 0.3.36 =
-
-Blocks unknown queued rows from provider processing and adds diagnostics/cleanup for inflated queues. Open Scanner > Queue Debug Report before running Translate All on production.
-
-= 0.3.35 =
-
-Adds queue locks, retry limits, Translate All confirmation, usage logging, and safer new-install defaults to reduce unexpected provider usage. Review local quota settings before bulk translation.
-
-= 0.3.34 =
-
-Updates DeepL legal links in readme.txt for WordPress.org review.
-
-= 0.3.33 =
-
-Updates public branding to AIT Multilingual Translate, restores dashboard language search, language switcher styling, and frontend editor bindings after the final WordPress.org compliance cleanup.
-
-= 0.3.32 =
-
-This build uses the final `ait-multilingual-translate` slug/text domain and removes the beta self-update helper. Test on staging before replacing older beta builds.
-
-= 0.3.31 =
-
-Renames the public WordPress.org package to AIT Multilingual Translate and updates the slug/text domain. Test on staging before replacing an installed beta build.
-
-= 0.3.30 =
-
-Adds AI Cost Optimization, provider capability cards, language-pack readiness, and the final public package slug. Test on staging before bulk translation.
-
-= 0.3.29 =
-
-Final Tone of Voice polish and Scanner/Queue visibility for the selected global translation mode.
-
-= 0.3.28 =
-
-Adds a safe Scanner and Queue "Translate All" action plus final Tone of Voice UI polish. Test provider quota on staging before bulk translation.
-
-= 0.3.27 =
-
-Fixes admin styling on plugin subpages after the public slug change. No translation-engine or routing changes.
-
-= 0.3.26 =
-
-Public Beta Build package cleanup for WordPress.org, with Tone of Voice settings and Plugin Check hardening.
-
-= 0.3.25 =
-
-Adds frontend editor Auto Translate without changing queue, routing, WooCommerce, or switcher logic.
-
-= 0.3.24 =
-
-Controlled WordPress.org preparation cleanup. No translation-engine or routing changes.
-
-= 0.3.23 =
-
-Public Beta Build for WordPress.org preparation. Back up production websites before bulk translating and test provider quota settings on staging first.
+= 0.4.3 =
+Back up the database and plugin. Test on staging and review target languages and quotas before resuming an older queue. Existing translations and custom donation URLs are preserved.

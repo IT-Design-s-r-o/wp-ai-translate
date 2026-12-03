@@ -889,3 +889,127 @@
         grid-template-columns: 1fr;
     }
 }
+
+.aitmt-scanner-preview-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.aitmt-scanner-preview-filters label {
+    display: grid;
+    gap: 4px;
+    font-weight: 600;
+}
+
+.aitmt-scanner-preview-filters select,
+.aitmt-scanner-preview-filters input {
+    min-width: 180px;
+}
+
+.aitmt-scanner-preview-filters [data-aitmt-preview-count] {
+    padding-bottom: 7px;
+}
+
+.aitmt-onboarding-step-wide {
+    grid-column: span 2;
+}
+
+.aitmt-onboarding-source-grid,
+.aitmt-onboarding-limit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px 16px;
+}
+
+.aitmt-onboarding-source-grid .aitmt-checkbox-row {
+    align-items: flex-start;
+    padding: 8px;
+    border: 1px solid #dcdcde;
+}
+
+.aitmt-onboarding-source-grid small {
+    display: block;
+    margin-top: 3px;
+    color: #646970;
+}
+
+.aitmt-onboarding-limit-grid label {
+    display: grid;
+    gap: 4px;
+}
+
+.aitmt-onboarding-limit-grid input {
+    width: 100%;
+}
+
+@media (max-width: 782px) {
+    .aitmt-onboarding-step-wide {
+        grid-column: auto;
+    }
+}
+
+.aitmt-dashboard-overview {
+    margin: 16px 0;
+}
+
+.aitmt-dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+}
+
+.aitmt-dashboard-metric {
+    min-height: 104px;
+    padding: 14px;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.aitmt-dashboard-metric h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+
+.aitmt-dashboard-metric strong,
+.aitmt-dashboard-metric span {
+    display: block;
+}
+
+.aitmt-dashboard-metric strong {
+    margin-bottom: 5px;
+    font-size: 20px;
+}
+
+.aitmt-dashboard-metric span {
+    color: #646970;
+}
+.aitmt-preview-actions { min-width: 140px; }
+.aitmt-admin-page [data-aitmt-pane][hidden], .aitmt-admin-page [data-aitmt-tokens][hidden], .aitmt-admin-page [data-aitmt-tone][hidden] {display:none!important}
+.aitmt-settings-tabs {display:flex;flex-wrap:wrap;gap:0 4px;margin:16px 0 8px}
+.aitmt-settings-tabs .nav-tab {margin:0;white-space:normal}
+.aitmt-admin-page .aitmt-settings-tabs ~ form:has([data-aitmt-pane]) {max-width:1120px}
+.aitmt-overview-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;max-width:1120px}
+.aitmt-overview-grid>div {padding:15px 16px;border:1px solid #c3c4c7;border-radius:4px;background:white;overflow-wrap:anywhere}
+.aitmt-overview-grid span,.aitmt-overview-grid small {display:block;color:#50575e;font-size:13px}
+.aitmt-overview-grid strong {display:block;margin:6px 0;font-size:20px;font-weight:600;line-height:1.3}
+.aitmt-work-area,.aitmt-tool-group {max-width:1120px;border-bottom:1px solid #c3c4c7;padding:8px 0 14px}
+.aitmt-work-area progress,.aitmt-worker-box progress {width:min(440px,85%);accent-color:#2271b1}
+.aitmt-budget-lines,.aitmt-tool-group dl {margin:0}
+.aitmt-budget-lines>div,.aitmt-tool-group dl>div {display:grid;grid-template-columns:minmax(160px,30%) 1fr;align-items:baseline;gap:12px;padding:9px 0}
+.aitmt-budget-lines dd,.aitmt-tool-group dd {margin:0}
+.aitmt-tool-group dl>div+div {border-top:1px solid #dcdcde}
+.aitmt-tool-group dt a {font-weight:600}
+.aitmt-worker-box,.aitmt-budget-review {padding:16px;border-left:4px solid #2271b1;background:#f6f7f7;scroll-margin-top:48px;margin:12px 0}
+.aitmt-worker-box[data-status^="waiting"] {border-color:#996800;background:#fcf8ec}
+.aitmt-worker-box[data-status="completed"] {border-color:#168449;background:#f0f8f1}
+.aitmt-worker-box h3 {font-size:21px;margin:5px 0 10px}
+.aitmt-worker-caption {color:#50575e}
+.aitmt-admin-page .aitmt-danger-zone {border-left:4px solid #b32d2e}
+.aitmt-budget-review h3 {margin:0 0 10px}
+.aitmt-admin-page details>summary {cursor:pointer}
+@media(max-width:600px){.aitmt-tool-group dl>div,.aitmt-budget-lines>div {grid-template-columns:1fr;gap:3px}.aitmt-settings-tabs .nav-tab{font-size:13px}}
+.aitmt-preview-actions .button-link { display: block; margin-bottom: 6px; text-align: left; white-space: normal; }

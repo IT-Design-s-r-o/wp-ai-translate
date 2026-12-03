@@ -4,6 +4,102 @@ All notable changes to AIT Multilingual Translate are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.7] - Translation reliability and live progress
+
+- Preserve valid siblings in ordered Google Basic v2 queue responses. Isolate questionable translations for manual review; malformed batches and provider failures still stop safely.
+- Show worker and budget updates without dispatching work. Allow one confirmation per reviewed Deep Scan window, bounded continuation, pause and manual fallback.
+- Distinguish blocked requests from retained dispatch history and expose content-free row diagnostics.
+- Add explicit, bounded cleanup for a selected disabled language; upgrading does not delete translations.
+
+## [0.4.6] - Public HTML discovery
+
+- Request the source language independently of visitor defaults and verify a fresh response even with a warm public cache.
+- Recognize the configured posts index and shop archive without admitting arbitrary archives or private WooCommerce endpoints.
+- Continue a bounded catalog traversal across review windows and distinguish checked, unverified, excluded and not-yet-enumerated objects.
+
+## [0.4.5] - Diagnostic build
+
+- Record a bounded failure reason for each unverified preview object. The Debugger summarizes the last completed preview. Do not store HTTP bodies, request URLs or header values.
+- Distinguish sentence punctuation from CSS selectors and code terminators; retain technical field and private-context checks.
+- Use the same session progress calculation on Scanner and Dashboard. Newly pending work is not a completed session.
+
+## [0.4.4] - Staging
+
+- Runtime collection and storage no longer require synchronous provider access for background translation.
+- Scanner adds bounded anonymous HTML discovery, cost preview and confirmed recovery of eligible, rediscovered skipped jobs.
+- Preserve published runtime memory during expiry cleanup, recheck local quota changes for authorized jobs, and distinguish worker progress from coverage.
+- Exclude private WooCommerce contexts and technical field values; limit noisy diagnostics and mask credential-bearing URL parameters.
+
+## [0.4.3] - Development
+
+- Select an enabled language route before filling a batch. Calculate pending work from eligible database rows.
+- Restore optional donation links on the plugin dashboard, Tools & Support and Installed Plugins. Preserve saved donation URLs when unrelated settings are updated.
+- Reserve local character and request quotas independently of the diagnostic log. Temporary limits pause an authorized worker without charging a local rejection as a provider attempt.
+- Skip outdated post fields and password-protected posts before dispatch. Preserve historical translations and disabled-language jobs.
+- Add a translation dashboard, Tools & Support navigation and an optional Google quota preset.
+- Show the remaining Google cost before credits, using the same estimate as the scanner. Local limits are not Google billing guarantees.
+- Tag translated responses for targeted LiteSpeed invalidation, including pages still displaying source text. Vary cookie-selected content by language.
+- Render supported SEO meta descriptions and social titles, and validate attached image text against the published parent.
+- Move the plugin's old public uploads log to private storage on an administrator visit. Keep PHP's original upload path for CSV, PO and MO imports on Windows.
+- Enforce the pre-dispatch budget on the optional legacy OpenAI path as well.
+
+## [0.4.2] - 2026-09-03
+
+### Fixed
+- Detect Elementor documents from metadata/document APIs and skip their flattened post_content when structured collection is enabled, while keeping page titles and excerpts.
+- Preserve scanner unit ownership separately from deduplicated Translation Memory hashes. Elementor-only scanning no longer depends on the Pages switch.
+- Block old flattened Elementor queue rows and excluded units before enqueue/processing without deleting historical translations.
+
+### Added
+- Persistent field and whole-page/object exclusions, Include again, and separately scoped Remove from queue actions.
+- Bulk selection/actions and server-side Preview filters for inclusion, source type, object, translation status and search, with pagination across the entire manifest.
+- Stable repeater identities and collision-resistant long field paths; active widget fields retain their own scanner identities.
+- Regression and real-WordPress integration tests for six distinct Elementor services, normal pages, rebuilds, exclusions, locks and Translation Memory preservation.
+
+## [0.4.1] - 2026-09-01
+
+### Added
+
+- Scanner Sources controls with Frontend, Shared Frontend, Template/Backend, Technical, and Metadata classifications, per-source counts, dynamic public post types, and conservative defaults.
+- Scanner Preview with page, source type, widget/field context, character count, translation status, local filters, and per-unit include/exclude controls.
+- Structured Elementor scanning that creates one translation unit per visible widget field, including nested repeaters, instead of aggregated JSON strings.
+- Explicit WooCommerce Products scope for published titles, descriptions, and visible product attributes without technical product metadata.
+- Persistent background Translate All worker with pause, resume, stop, progress, cooldown state, configurable Cron interval, batch count, and runtime budget.
+- CSV, PO, and MO translation import/export in the Translation Matrix.
+- Independent plugin interface language selector with Russian and Georgian PO/MO packs; website language and translation targets remain unchanged.
+- Dashboard overview for provider state, queue/worker state, usage limits, Translation Memory hits, last translation, and next background event.
+- Safe Free, Recommended, and Fast Bulk presets plus RPM, TPM, RPD, daily, monthly, per-request, and estimated-cost safeguards.
+- Manual database maintenance for queued/failed jobs, source-specific queue jobs, stale runtime rows, orphaned rows, and obsolete scanner-derived translations.
+- Regression coverage for locale/script validation, Elementor unit separation, interface locale isolation, and Translation Memory preservation.
+
+### Changed
+
+- Provider prompts now resolve source and target languages through one locale service and explicitly request the target locale/script.
+- Georgian output is rejected before saving when it contains no Georgian script; Russian/Cyrillic output is no longer accepted for Georgian jobs.
+- Published/manual/import translations are used on the frontend; drafts prevent repeat billing but are not displayed publicly.
+- Translation Memory hits, skipped obsolete rows, and failed rows now advance worker progress without unnecessary provider calls.
+- Manual worker continuation and recurring Cron use separate events while sharing the same TTL queue lock.
+- Setup Wizard now includes scanner scope and cost-safety controls before the first scan or translation run.
+- Updated POT and shipped Russian/Georgian interface language packs.
+
+### Safety
+
+- Upgrades never automatically delete published translations.
+- Obsolete scanner cleanup requires a dry run, explicit confirmation, and bounded batches; manual/import/current Translation Memory entries are preserved.
+- Unpublished, excluded, technical, unknown, and obsolete queue rows are skipped before provider calls.
+- Import files require capability and nonce checks, a matching CSV/PO/MO extension, and a 10 MB size limit.
+
+### Fixed
+
+- Prevented recurring Cron from delaying a manually started Translate All worker.
+- Fixed worker stalls when a batch is satisfied entirely from Translation Memory or consists only of skipped rows.
+- Fixed worker recovery states so provider cooldown, local quota exhaustion, queue-lock contention, and fatal failures are handled separately.
+- Fixed wrong-language provider wrapper arguments that could mix Russian and Georgian targets.
+- Rejected short wrong-script provider responses, including Cyrillic text returned for Georgian and Georgian text returned for Russian.
+- Fixed debug-log download buffering and response headers.
+- Removed the unreachable 0.4.0 aggregated Elementor scanner path so future scans use only structured field extraction.
+- Fixed template and frontend-editor source-type validation after Scanner Sources were introduced.
+
 ## [0.4.0] - 2026-08-20
 
 ### Added

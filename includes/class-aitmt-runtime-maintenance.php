@@ -16,7 +16,7 @@ if (!defined('ABSPATH')) {
 final class AITMT_Runtime_Maintenance
 {
     const USAGE_SCHEMA_VERSION = 1;
-    const SETTINGS_MIGRATION_VERSION = 3;
+    const SETTINGS_MIGRATION_VERSION = 4;
     const CRON_HOOK = 'aitmt_runtime_cache_cleanup_event';
 
     /**
@@ -28,6 +28,7 @@ final class AITMT_Runtime_Maintenance
         add_action('init', array(__CLASS__, 'maybe_install'), 1);
         add_action('admin_menu', array(__CLASS__, 'register_admin_page'), 99);
         add_action('admin_post_aitmt_database_maintenance', array(__CLASS__, 'handle_admin_action'));
+        add_action('admin_post_aitmt_rebuild_scanner_queue', array(__CLASS__, 'handle_rebuild_scanner_queue'));
         add_action('admin_notices', array(__CLASS__, 'render_migration_notice'));
         add_action(self::CRON_HOOK, array(__CLASS__, 'scheduled_cleanup'));
         add_action('init', array(__CLASS__, 'sync_cleanup_schedule'), 30);
@@ -42,6 +43,8 @@ final class AITMT_Runtime_Maintenance
      */
     public static function maybe_install()
     {
+        self::maybe_mark_scanner_maintenance();
+
         if ((int) get_option('aitmt_runtime_usage_schema_version', 0) < self::USAGE_SCHEMA_VERSION) {
             self::create_usage_table();
         }
@@ -56,9 +59,35 @@ final class AITMT_Runtime_Maintenance
      */
     public static function activate()
     {
+        self::maybe_mark_scanner_maintenance();
         self::create_usage_table();
         self::migrate_safe_settings();
         self::sync_cleanup_schedule();
+    }
+
+    /**
+     * Record an upgrade notice without modifying translation rows.
+     *
+     * The 0.4.1 scanner can identify obsolete aggregated scanner records, but
+     * cleanup remains an explicit administrator action with a dry run. Fresh
+     * installs do not receive an upgrade notice.
+     */
+    private static function maybe_mark_scanner_maintenance()
+    {
+        $current = defined('AITMT_VERSION') ? (string) AITMT_VERSION : '';
+        if ('' === $current) {
+            return;
+        }
+
+        $recorded = (string) get_option('aitmt_runtime_release_version', '');
+        $legacy = (string) get_option('aitmt_rewrite_version', '');
+        $previous = '' !== $recorded ? $recorded : $legacy;
+
+        if ('' !== $previous && version_compare($previous, '0.4.1', '<') && version_compare($current, '0.4.1', '>=')) {
+            update_option('aitmt_scanner_maintenance_notice', '1', false);
+        }
+
+        update_option('aitmt_runtime_release_version', $current, false);
     }
 
     /**
@@ -162,6 +191,17 @@ final class AITMT_Runtime_Maintenance
 
         $message = get_option('aitmt_migration_error', '');
         if ('' === (string) $message) {
+            if ('1' !== (string) get_option('aitmt_scanner_maintenance_notice', '0')) {
+                return;
+            }
+            ?>
+            <div class="notice notice-info">
+                <p>
+                    <?php esc_html_e('AIT Multilingual Translate preserved all existing translations during the update. A manual scanner maintenance tool is available to preview obsolete aggregated scanner records and rebuild only missing queue items.', 'ait-multilingual-translate'); ?>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=ait-multilingual-translate-database')); ?>"><?php esc_html_e('Review scanner maintenance', 'ait-multilingual-translate'); ?></a>
+                </p>
+            </div>
+            <?php
             return;
         }
         ?>
@@ -369,9 +409,12 @@ final class AITMT_Runtime_Maintenance
             return;
         }
 
+        delete_option('aitmt_scanner_maintenance_notice');
+
         $result = get_transient('aitmt_maintenance_result_' . get_current_user_id());
         $summary = self::database_summary();
         $operations = self::operations();
+        $obsolete_preview = self::obsolete_scanner_candidates(20);
         ?>
         <div class="wrap aitmt-admin-wrap">
             <h1><?php esc_html_e('AIT Multilingual Translate - Database Maintenance', 'ait-multilingual-translate'); ?></h1>
@@ -403,6 +446,7 @@ final class AITMT_Runtime_Maintenance
                 ?>
             </div>
 
+            <?php AITMT_Live::maintenance(); ?>
             <h2><?php esc_html_e('Dry run and batched maintenance', 'ait-multilingual-translate'); ?></h2>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="max-width:1100px">
                 <input type="hidden" name="action" value="aitmt_database_maintenance">
@@ -441,6 +485,48 @@ final class AITMT_Runtime_Maintenance
                 </p>
             </form>
 
+            <h2><?php esc_html_e('Scanner-derived Translation Memory', 'ait-multilingual-translate'); ?></h2>
+            <p style="max-width:1100px">
+                <?php esc_html_e('Use Obsolete scanner-derived translations in the maintenance selector to preview records that no longer match any current scanner source. Manual/imported translations and every still-valid Translation Memory entry are always preserved. Nothing is removed during a plugin update.', 'ait-multilingual-translate'); ?>
+            </p>
+            <p><strong><?php echo esc_html(sprintf(
+                /* translators: 1: rows, 2: characters. */
+                __('Detected obsolete scanner candidates: %1$s row(s), %2$s character(s).', 'ait-multilingual-translate'),
+                number_format_i18n(absint($obsolete_preview['count'] ?? 0)),
+                number_format_i18n(absint($obsolete_preview['characters'] ?? 0))
+            )); ?></strong></p>
+            <?php if (!empty($obsolete_preview['rows'])) : ?>
+                <div style="overflow:auto;max-width:1100px;max-height:360px">
+                    <table class="widefat striped">
+                        <thead><tr>
+                            <th><?php esc_html_e('Source type', 'ait-multilingual-translate'); ?></th>
+                            <th><?php esc_html_e('Object', 'ait-multilingual-translate'); ?></th>
+                            <th><?php esc_html_e('Field', 'ait-multilingual-translate'); ?></th>
+                            <th><?php esc_html_e('Original text preview', 'ait-multilingual-translate'); ?></th>
+                            <th><?php esc_html_e('Status', 'ait-multilingual-translate'); ?></th>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach ($obsolete_preview['rows'] as $obsolete_row) : ?>
+                            <tr>
+                                <td><code><?php echo esc_html((string) ($obsolete_row['source_type'] ?? '')); ?></code></td>
+                                <td><?php echo esc_html(number_format_i18n(absint($obsolete_row['object_id'] ?? 0))); ?></td>
+                                <td><code><?php echo esc_html((string) ($obsolete_row['field_key'] ?? '')); ?></code></td>
+                                <td><?php echo esc_html(wp_html_excerpt((string) ($obsolete_row['source_text'] ?? ''), 180, '...')); ?></td>
+                                <td><code><?php echo esc_html((string) ($obsolete_row['status'] ?? '')); ?></code></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="max-width:1100px">
+                <input type="hidden" name="action" value="aitmt_rebuild_scanner_queue">
+                <?php wp_nonce_field('aitmt_rebuild_scanner_queue'); ?>
+                <p><?php esc_html_e('Rebuild scans the current site and queues only missing translations. It does not delete or overwrite published, draft, manual, or imported translations.', 'ait-multilingual-translate'); ?></p>
+                <button class="button" type="submit"><?php esc_html_e('Rebuild scanner queue', 'ait-multilingual-translate'); ?></button>
+            </form>
+
             <h2><?php esc_html_e('Runtime diagnostics (last 14 days)', 'ait-multilingual-translate'); ?></h2>
             <pre style="max-width:1100px;overflow:auto;background:#fff;padding:12px;border:1px solid #ccd0d4"><?php echo esc_html(wp_json_encode(get_option('aitmt_runtime_diagnostics', array()), JSON_PRETTY_PRINT)); ?></pre>
             <p><code>wp aitmt maintenance stats</code></p>
@@ -458,17 +544,29 @@ final class AITMT_Runtime_Maintenance
      */
     private static function operations()
     {
-        return array(
+        $operations = array(
+            'queued' => __('Clear all queued jobs (translations are preserved)', 'ait-multilingual-translate'),
+            'failed' => __('Clear all failed jobs (published/manual/import translations are preserved)', 'ait-multilingual-translate'),
             'stale-page-load' => __('Delete stale page-load cache rows', 'ait-multilingual-translate'),
             'all-runtime' => __('Clear generated runtime translation cache (page-load and legacy rows)', 'ait-multilingual-translate'),
             'legacy-runtime' => __('Delete confirmed legacy runtime rows', 'ait-multilingual-translate'),
             'old-failed' => __('Delete old failed rows', 'ait-multilingual-translate'),
             'empty-source-type' => __('Delete old unclassified runtime candidates', 'ait-multilingual-translate'),
             'orphaned' => __('Delete rows linked to missing posts', 'ait-multilingual-translate'),
+            'obsolete-scanner' => __('Delete obsolete scanner-derived translations', 'ait-multilingual-translate'),
             'classify' => __('Classify high-confidence legacy rows', 'ait-multilingual-translate'),
             'analyze' => __('Analyze translation table', 'ait-multilingual-translate'),
             'optimize' => __('Optimize translation table (manual only)', 'ait-multilingual-translate'),
         );
+        foreach (self::scanner_source_types() as $source_type) {
+            $operations['queued-source-' . $source_type] = sprintf(
+                /* translators: %s: scanner source type. */
+                __('Clear queued jobs from source: %s', 'ait-multilingual-translate'),
+                $source_type
+            );
+        }
+
+        return $operations;
     }
 
     /**
@@ -510,6 +608,31 @@ final class AITMT_Runtime_Maintenance
         $batch_size = isset($_POST['batch_size']) ? max(50, min(5000, absint($_POST['batch_size']))) : 500;
         $confirmed = !empty($_POST['confirm_apply']) && '1' === sanitize_text_field(wp_unslash((string) $_POST['confirm_apply']));
         $result = self::run_operation($operation, $mode, $age_days, $batch_size, $confirmed);
+
+        set_transient('aitmt_maintenance_result_' . get_current_user_id(), $result, 5 * MINUTE_IN_SECONDS);
+        wp_safe_redirect(admin_url('admin.php?page=ait-multilingual-translate-database'));
+        exit;
+    }
+
+    /**
+     * Re-run the current scanner without deleting or overwriting translations.
+     */
+    public static function handle_rebuild_scanner_queue()
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('Permission denied.', 'ait-multilingual-translate'));
+        }
+
+        check_admin_referer('aitmt_rebuild_scanner_queue');
+        if (!function_exists('aitmt_fallback_scan_site')) {
+            $result = array('ok' => false, 'message' => __('The scanner is unavailable.', 'ait-multilingual-translate'));
+        } else {
+            $scan = aitmt_fallback_scan_site();
+            $result = array(
+                'ok' => !empty($scan['ok']),
+                'message' => (string) ($scan['message'] ?? __('Scanner rebuild finished.', 'ait-multilingual-translate')),
+            );
+        }
 
         set_transient('aitmt_maintenance_result_' . get_current_user_id(), $result, 5 * MINUTE_IN_SECONDS);
         wp_safe_redirect(admin_url('admin.php?page=ait-multilingual-translate-database'));
@@ -605,7 +728,19 @@ final class AITMT_Runtime_Maintenance
     {
         $cutoff = gmdate('Y-m-d H:i:s', time() - (max(1, absint($age_days)) * DAY_IN_SECONDS));
 
+        if (0 === strpos($operation, 'queued-source-')) {
+            $source_type = sanitize_key(substr($operation, strlen('queued-source-')));
+            if (in_array($source_type, self::scanner_source_types(), true)) {
+                return array("status = %s AND source_type = %s", array('queued', $source_type));
+            }
+            return array('1 = 0', array());
+        }
+
         switch ($operation) {
+            case 'queued':
+                return array("status = %s", array('queued'));
+            case 'failed':
+                return array("status = %s", array('failed'));
             case 'stale-page-load':
                 return array("source_type = %s AND updated_at < %s", array('page_load', $cutoff));
             case 'all-runtime':
@@ -644,6 +779,9 @@ final class AITMT_Runtime_Maintenance
         if ('orphaned' === $operation) {
             return self::orphaned_stats($age_days);
         }
+        if ('obsolete-scanner' === $operation) {
+            return self::obsolete_scanner_stats();
+        }
 
         list($where, $args) = self::operation_condition($operation, $age_days);
         $sql = "SELECT COUNT(*) AS rows_count, COALESCE(SUM(CHAR_LENGTH(source_text)), 0) AS characters FROM {$table} WHERE {$where}";
@@ -672,6 +810,8 @@ final class AITMT_Runtime_Maintenance
             $rows = self::stale_runtime_rows($age_days, $batch_size);
         } elseif ('orphaned' === $operation) {
             $rows = self::orphaned_rows($age_days, $batch_size);
+        } elseif ('obsolete-scanner' === $operation) {
+            $rows = self::obsolete_scanner_rows($batch_size);
         } else {
             list($where, $args) = self::operation_condition($operation, $age_days);
             $sql = "SELECT id, object_id FROM {$table} WHERE {$where} ORDER BY id ASC LIMIT %d";
@@ -693,9 +833,166 @@ final class AITMT_Runtime_Maintenance
             $usage_query = $wpdb->prepare("DELETE FROM {$usage_table} WHERE translation_id IN ({$placeholders})", ...$ids);
             $wpdb->query($usage_query); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- IDs are prepared and table is validated.
         }
-        $query = $wpdb->prepare("DELETE FROM {$table} WHERE id IN ({$placeholders})", ...$ids);
+        $guard = 'stale-page-load' === $operation ? " AND translated_text = '' AND status IN ('failed','skipped') AND provider NOT IN ('manual','import')" : '';
+        $query = $wpdb->prepare("DELETE FROM {$table} WHERE id IN ({$placeholders}){$guard}", ...$ids);
 
         return (int) $wpdb->query($query); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- IDs are prepared and table is validated.
+    }
+
+    /**
+     * Return scanner source types, including auto-detected public post types.
+     *
+     * @return array<int,string>
+     */
+    private static function scanner_source_types()
+    {
+        $types = array('site', 'post', 'page', 'product', 'elementor', 'elementor_library', 'sectionbuilder', 'litho-mega-menu', 'taxonomy', 'menu', 'widget', 'page_meta');
+        foreach ((array) get_post_types(array('public' => true), 'names') as $post_type) {
+            $post_type = sanitize_key((string) $post_type);
+            if ('' === $post_type || 'attachment' === $post_type) {
+                continue;
+            }
+            $types[] = $post_type;
+            $types[] = $post_type . '_meta';
+        }
+        if (function_exists('aitmt_fallback_current_scanner_manifest')) {
+            $manifest = aitmt_fallback_current_scanner_manifest();
+            $types = array_merge($types, (array) ($manifest['source_types'] ?? array()));
+        }
+
+        return array_values(array_unique(array_filter(array_map('sanitize_key', $types))));
+    }
+
+    /**
+     * Build the current source hash manifest without writing queue rows.
+     *
+     * @return array<string,bool>
+     */
+    private static function current_scanner_hashes()
+    {
+        if (!function_exists('aitmt_fallback_current_scanner_manifest')) {
+            return array();
+        }
+        $manifest = aitmt_fallback_current_scanner_manifest();
+
+        return is_array($manifest['hashes'] ?? null) ? $manifest['hashes'] : array();
+    }
+
+    /**
+     * Iterate scanner-derived rows that are no longer present in the manifest.
+     *
+     * Manual/imported rows are excluded in SQL and still-valid hashes are
+     * excluded in PHP. This method never modifies data.
+     *
+     * @param int $result_limit Maximum obsolete rows to return; zero counts all.
+     * @return array{rows:array<int,array<string,mixed>>,count:int,characters:int}
+     */
+    private static function obsolete_scanner_candidates($result_limit = 0)
+    {
+        global $wpdb;
+
+        $table = self::translation_table_sql();
+        $types = self::scanner_source_types();
+        $current_hashes = self::current_scanner_hashes();
+        $result = array('rows' => array(), 'count' => 0, 'characters' => 0);
+        if ('' === $table || empty($types)) {
+            return $result;
+        }
+
+        $type_placeholders = implode(',', array_fill(0, count($types), '%s'));
+        $last_id = 0;
+        $page_size = 1000;
+
+        do {
+            $args = array_merge($types, array('manual', 'import', 'manual', 'import', $last_id, $page_size));
+            $sql = "SELECT id, source_hash, source_text, source_type, object_id, field_key, status, provider FROM {$table}
+                WHERE source_type IN ({$type_placeholders})
+                AND status NOT IN (%s, %s)
+                AND provider NOT IN (%s, %s)
+                AND id > %d
+                ORDER BY id ASC LIMIT %d";
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$args), ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Placeholders and table are controlled; all values are prepared.
+
+            foreach ((array) $rows as $row) {
+                $last_id = max($last_id, absint($row['id'] ?? 0));
+                if (!self::is_obsolete_scanner_row($row, $current_hashes, $types)) {
+                    continue;
+                }
+                $result['count']++;
+                $result['characters'] += function_exists('mb_strlen')
+                    ? mb_strlen((string) ($row['source_text'] ?? ''), 'UTF-8')
+                    : strlen((string) ($row['source_text'] ?? ''));
+                if (0 === $result_limit || count($result['rows']) < $result_limit) {
+                    $result['rows'][] = $row;
+                }
+                if ($result_limit > 0 && count($result['rows']) >= $result_limit) {
+                    break 2;
+                }
+            }
+        } while (count($rows) === $page_size);
+
+        return $result;
+    }
+
+    /**
+     * Decide whether a scanner row is safe to offer for explicit cleanup.
+     *
+     * This guard is intentionally stricter than the SQL prefilter so the
+     * preservation rules remain testable and cannot be bypassed by a future
+     * query change.
+     *
+     * @param array              $row            Translation row.
+     * @param array<string,bool> $current_hashes Hashes in the current scan.
+     * @param array<int,string>  $scanner_types  Scanner-owned source types.
+     * @return bool
+     */
+    public static function is_obsolete_scanner_row($row, $current_hashes, $scanner_types)
+    {
+        $row = is_array($row) ? $row : array();
+        $current_hashes = is_array($current_hashes) ? $current_hashes : array();
+        $scanner_types = is_array($scanner_types) ? $scanner_types : array();
+        $source_hash = (string) ($row['source_hash'] ?? '');
+        $source_type = sanitize_key((string) ($row['source_type'] ?? ''));
+        $status = sanitize_key((string) ($row['status'] ?? ''));
+        $provider = sanitize_key((string) ($row['provider'] ?? ''));
+
+        if ('' === $source_hash || !in_array($source_type, $scanner_types, true)) {
+            return false;
+        }
+
+        if (in_array($status, array('manual', 'import'), true) || in_array($provider, array('manual', 'import'), true)) {
+            return false;
+        }
+
+        return !isset($current_hashes[$source_hash]);
+    }
+
+    /**
+     * Preview obsolete scanner-derived rows.
+     *
+     * @return array{rows:int,characters:int}
+     */
+    private static function obsolete_scanner_stats()
+    {
+        $candidates = self::obsolete_scanner_candidates(0);
+
+        return array(
+            'rows' => absint($candidates['count'] ?? 0),
+            'characters' => absint($candidates['characters'] ?? 0),
+        );
+    }
+
+    /**
+     * Select one bounded batch of obsolete scanner-derived rows.
+     *
+     * @param int $batch_size Batch size.
+     * @return array<int,array<string,mixed>>
+     */
+    private static function obsolete_scanner_rows($batch_size)
+    {
+        $candidates = self::obsolete_scanner_candidates(max(1, absint($batch_size)));
+
+        return (array) ($candidates['rows'] ?? array());
     }
 
     /**
@@ -717,7 +1014,7 @@ final class AITMT_Runtime_Maintenance
                 "SELECT COUNT(*) AS rows_count, COALESCE(SUM(CHAR_LENGTH(t.source_text)), 0) AS characters
                 FROM {$table} t
                 LEFT JOIN {$usage_table} u ON u.translation_id = t.id
-                WHERE t.source_type = %s AND COALESCE(u.last_used_at, t.updated_at) < %s",
+                WHERE t.source_type = %s AND t.translated_text = '' AND t.status IN ('failed','skipped') AND t.provider NOT IN ('manual','import') AND COALESCE(u.last_used_at, t.updated_at) < %s",
                 'page_load',
                 $cutoff
             ),
@@ -750,7 +1047,7 @@ final class AITMT_Runtime_Maintenance
                 "SELECT t.id, t.object_id
                 FROM {$table} t
                 LEFT JOIN {$usage_table} u ON u.translation_id = t.id
-                WHERE t.source_type = %s AND COALESCE(u.last_used_at, t.updated_at) < %s
+                WHERE t.source_type = %s AND t.translated_text = '' AND t.status IN ('failed','skipped') AND t.provider NOT IN ('manual','import') AND COALESCE(u.last_used_at, t.updated_at) < %s
                 ORDER BY t.id ASC LIMIT %d",
                 'page_load',
                 $cutoff,

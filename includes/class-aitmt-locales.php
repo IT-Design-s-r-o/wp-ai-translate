@@ -14,6 +14,208 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class AITMT_Locales {
 	/**
+	 * Resolve a stored language code to provider-safe metadata.
+	 *
+	 * @param string               $locale   Locale or language code.
+	 * @param array<string,string> $registry Optional code-to-name registry.
+	 * @return array<string,string>
+	 */
+	public static function resolve( $locale, $registry = array() ) {
+		$normalized = self::normalize( $locale );
+		$base       = self::base( $normalized );
+		$variants   = self::regional_variants();
+		$names      = array_change_key_case( (array) $registry, CASE_LOWER );
+		$defaults   = self::default_locales();
+		$english    = '';
+		$native     = '';
+		$known      = false;
+
+		if ( isset( $variants[ $normalized ] ) ) {
+			$english = $variants[ $normalized ]['english_name'];
+			$native  = $variants[ $normalized ]['native_name'];
+			$known   = true;
+		} elseif ( isset( $names[ strtolower( $normalized ) ] ) ) {
+			$english = (string) $names[ strtolower( $normalized ) ];
+			$known   = true;
+		} elseif ( isset( $names[ $base ] ) ) {
+			$english = (string) $names[ $base ];
+			$known   = true;
+		}
+
+		if ( '' === $english ) {
+			$english = '' !== $normalized ? strtoupper( $normalized ) : strtoupper( (string) $locale );
+		}
+
+		$provider_locale = isset( $defaults[ $base ] ) && false === strpos( $normalized, '-' )
+			? $defaults[ $base ]
+			: $normalized;
+
+		return array(
+			'input'        => (string) $locale,
+			'locale'       => $normalized,
+			'code'         => $base,
+			'base'         => $base,
+			'bcp47'        => $provider_locale,
+			'english_name' => $english,
+			'native_name'  => '' !== $native ? $native : $english,
+			'api_locale'   => $provider_locale,
+			'default'      => $provider_locale,
+			'known'        => $known ? '1' : '0',
+		);
+	}
+
+	public static function translation_instruction( $source_locale, $target_locale, $registry = array() ) {
+		$source = self::resolve( $source_locale, $registry );
+		$target = self::resolve( $target_locale, $registry );
+		if ( '1' !== $target['known'] || '' === $target['code'] ) {
+			return '';
+		}
+		return sprintf(
+			'Translate each segment from %1$s (%2$s) to %3$s (%4$s). Use natural modern %3$s. Do not transliterate. Do not use another language. Do not leave source-language text untranslated unless it is a brand name, URL, email, placeholder, technical identifier, or code.',
+			$source['english_name'],
+			$source['api_locale'],
+			$target['english_name'],
+			$target['api_locale']
+		);
+	}
+
+	public static function provider_code( $locale, $provider, $source = false ) {
+		$info     = self::resolve( $locale );
+		$provider = sanitize_key( (string) $provider );
+		$base     = $info['base'];
+		if ( in_array( $provider, array( 'google_translate', 'yandex_translate' ), true ) ) {
+			return $base;
+		}
+		if ( 'deepl' === $provider ) {
+			$code = strtoupper( str_replace( '_', '-', $info['api_locale'] ) );
+			if ( $source ) {
+				return $base ? strtoupper( $base ) : '';
+			}
+			if ( in_array( $code, array( 'EN-US', 'EN-GB', 'PT-BR', 'PT-PT', 'ZH-HANS', 'ZH-HANT' ), true ) ) {
+				return $code;
+			}
+			return $base ? strtoupper( $base ) : '';
+		}
+		return $info['api_locale'];
+	}
+
+	/**
+	 * Check whether a provider response uses the expected script.
+	 *
+	 * Short labels and brand names are allowed to remain in Latin script. The
+	 * guard targets longer responses where a wrong provider locale would create
+	 * visibly mixed Translation Memory entries.
+	 *
+	 * @param string $text          Provider response.
+	 * @param string $target_locale Requested target locale.
+	 * @return bool
+	 */
+	public static function review_reason( $source, $answer, $target_locale ) {
+		if ( ! is_string( $answer ) || '' === trim( $answer ) ) { return 'empty_response'; }
+		if ( AITMT_Protected_Content::is_placeholder( $answer ) || AITMT_Protected_Content::is_placeholder( $source ) ) { return 'protected_marker'; }
+		$pattern = '/\{\{[^{}]*\}\}|%(?:[0-9]+\$)?[sdif]|\{[a-zA-Z_][\w.]*\}/u';
+		preg_match_all( $pattern, $source, $a ); preg_match_all( $pattern, $answer, $b );
+		sort( $a[0] ); sort( $b[0] );
+		if ( $a[0] !== $b[0] ) { return 'placeholder_changed'; }
+		$text = trim( preg_replace( $pattern, '', wp_strip_all_tags( $answer ) ) );
+		$original = trim( preg_replace( $pattern, '', wp_strip_all_tags( $source ) ) );
+		$lang = self::base( $target_locale );
+		// These are contrary signals for human review, not a language identification model.
+		if ( 'uk' === $lang && preg_match( '/[ыэъё]|\b(?:это|этот|чтобы|работы|услуги|вашей|записаться)\b/iu', $text ) ) { return 'uk_conflicting_language'; }
+		if ( 'ru' === $lang && preg_match( '/[іїєґ]/iu', $text ) ) { return 'ru_conflicting_language'; }
+		if ( 'uk' === $lang && preg_match( '/\p{Cyrillic}/u', $text )
+			&& ! preg_match( '/[іїєґ]|\b(?:години|роботи|послуги|ласкаво|просимо|пошук|назад|так|головна|товар|меню|контакти|кошик|додати|продовжити)\b/iu', $text ) ) {
+			// Shared Cyrillic alone is insufficient. Ambiguous labels can be approved manually.
+			return 'uk_language_uncertain';
+		}
+		if ( $text === $original && ! preg_match( '/[^\p{Latin}\p{N}\p{P}\p{S}\s]/u', $text ) ) {
+			if ( ! preg_match( '/\p{L}/u', $text ) || preg_match( '/^(?:[A-Z][A-Z0-9.-]{1,12}|[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+|[A-Z][a-zA-Z0-9.-]+ (?:Pro|Plus|Max|XL))$/D', $text )
+				|| preg_match( '/^\d[\d\s.,×x-]*\s*(?:mg|ml|mm|cm|kg|MHz|µm|mL)$/u', $text ) ) { return ''; }
+		}
+		if ( in_array( $lang, array( 'uk','ru','ka','ar','he','zh','ja','ko' ), true ) && preg_match( '/\p{Latin}/u', $text ) && ! preg_match( '/[^\p{Latin}\p{N}\p{P}\p{S}\s]/u', $text ) ) { return 'latin_label_uncertain'; }
+		return self::matches_target_script( $text, $target_locale ) ? '' : 'target_script_uncertain';
+	}
+
+	public static function matches_target_script( $text, $target_locale ) {
+		$text = trim( wp_strip_all_tags( (string) $text ) );
+		$base = self::base( $target_locale );
+		$patterns = array(
+			'ka' => '/\p{Georgian}/u',
+			'ru' => '/\p{Cyrillic}/u',
+			'uk' => '/\p{Cyrillic}/u',
+			'ar' => '/\p{Arabic}/u',
+			'he' => '/\p{Hebrew}/u',
+			'zh' => '/\p{Han}/u',
+			'ja' => '/[\p{Hiragana}\p{Katakana}\p{Han}]/u',
+			'ko' => '/\p{Hangul}/u',
+		);
+		if ( ! isset( $patterns[ $base ] ) ) {
+			return true;
+		}
+
+		if ( 1 === preg_match( $patterns[ $base ], $text ) ) {
+			return true;
+		}
+
+		$foreign_scripts = array(
+			'ka' => '/[\p{Cyrillic}\p{Thai}\p{Arabic}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
+			'ru' => '/[\p{Georgian}\p{Thai}\p{Arabic}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
+			'uk' => '/[\p{Georgian}\p{Thai}\p{Arabic}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
+			'ar' => '/[\p{Georgian}\p{Cyrillic}\p{Thai}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
+			'he' => '/[\p{Georgian}\p{Cyrillic}\p{Thai}\p{Arabic}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
+			'zh' => '/[\p{Georgian}\p{Cyrillic}\p{Thai}\p{Arabic}\p{Hebrew}\p{Hangul}]/u',
+			'ja' => '/[\p{Georgian}\p{Cyrillic}\p{Thai}\p{Arabic}\p{Hebrew}\p{Hangul}]/u',
+			'ko' => '/[\p{Georgian}\p{Cyrillic}\p{Thai}\p{Arabic}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}]/u',
+		);
+
+		if ( isset( $foreign_scripts[ $base ] ) && 1 === preg_match( $foreign_scripts[ $base ], $text ) ) {
+			return false;
+		}
+
+		// Short Latin brand names and technical labels may remain unchanged.
+		return self::text_length( $text ) < 12;
+	}
+
+	/**
+	 * UTF-8-safe length helper without a hard mbstring dependency.
+	 *
+	 * @param string $text Text.
+	 * @return int
+	 */
+	private static function text_length( $text ) {
+		return function_exists( 'mb_strlen' ) ? mb_strlen( (string) $text, 'UTF-8' ) : strlen( (string) $text );
+	}
+	/**
+	 * Default provider locales for languages whose region matters.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function default_locales() {
+		return array(
+			'ar' => 'ar-SA',
+			'de' => 'de-DE',
+			'en' => 'en-US',
+			'es' => 'es-ES',
+			'fr' => 'fr-FR',
+			'it' => 'it-IT',
+			'ja' => 'ja-JP',
+			'ka' => 'ka-GE',
+			'ko' => 'ko-KR',
+			'pt' => 'pt-PT',
+			'ru' => 'ru-RU',
+			'uk' => 'uk-UA',
+			'zh' => 'zh-CN',
+			'cs' => 'cs-CZ',
+			'et' => 'et-EE',
+			'he' => 'he-IL',
+			'lt' => 'lt-LT',
+			'lv' => 'lv-LV',
+			'pl' => 'pl-PL',
+			'sk' => 'sk-SK',
+			'tr' => 'tr-TR',
+		);
+	}
+	/**
 	 * Normalize a locale without discarding script or region subtags.
 	 *
 	 * @param string $locale Locale or language code.

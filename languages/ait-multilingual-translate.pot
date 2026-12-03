@@ -2,1606 +2,4124 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AIT Multilingual Translate 0.4.0\n"
-"Report-Msgid-Bugs-To: https://wp-ai.itdesign.biz/\n"
-"POT-Creation-Date: 2026-05-20 13:30+04:00\n"
+"Project-Id-Version: AIT Multilingual Translate 0.4.7\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ait-multilingual-translate\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-03T13:16:28+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: ait-multilingual-translate\n"
 
-#: includes/class-wpait-frontend-editor.php
-msgid "AI Translate edit"
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Edit translation"
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Auto Translate"
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "AI translating..."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "AI Translation Ready"
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Translation failed. Please try again."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Saving..."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Saved"
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Could not save translation"
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Permission denied."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Missing translation data."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Translation was not saved."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Translation saved."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Source and target languages are the same."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "No translation provider configured."
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Translated via OpenAI"
-msgstr ""
-
-#: includes/class-wpait-frontend-editor.php
-msgid "Provider rate limit reached."
-msgstr ""
-
-#: includes/class-wpait-openai-provider.php
-msgid "OpenAI API key is missing."
-msgstr ""
-
-#: includes/class-wpait-openai-provider.php
-msgid "OpenAI request failed."
-msgstr ""
-
-#: includes/class-wpait-openai-provider.php
-msgid "OpenAI returned an unexpected translation payload."
-msgstr ""
-
-#: includes/class-wpait-plugin.php
-msgid "Settings"
-msgstr ""
-
-#: includes/class-wpait-settings.php
+#. Plugin Name of the plugin
+#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:293
+#: includes/class-aitmt-settings.php:88
+#: includes/class-aitmt-settings.php:89
+#: includes/class-aitmt-settings.php:200
 msgid "AIT Multilingual Translate"
 msgstr ""
 
-#: includes/class-wpait-settings.php
-msgid "Languages"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Source language"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Auto: site language (%s)"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Leave on Auto to follow the WordPress site language."
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Target languages"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Search languages..."
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "AI Provider"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Provider"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "OpenAI / ChatGPT"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Configure only the providers you plan to use. Provider requests are sent only after you save a key and start a translation action."
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "OpenAI API key"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "You can also define WPAIT_OPENAI_API_KEY in wp-config.php."
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "OpenAI model"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Translation behavior"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Automatically translate missing strings on page view"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Save new AI translations as drafts"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Translate alt, title, placeholder, aria-label, and SEO meta attributes"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Batch size"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Limits how many new strings are sent to AI from one page render."
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "URLs and SEO"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Language URL mode"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Directory URLs: /en/about/"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Query URLs: /about/?lang=en"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Default language URL"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Keep the source language without a language prefix"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Language Switcher"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Style"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Dropdown"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "List"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Display parts"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Flags"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Language names"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Language codes"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Automatic placement"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Try to show in header via wp_body_open"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Show in footer"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Shortcodes: [wp_ai_translate_switcher] or [ai_language_switcher]."
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Frontend editor"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Allow administrators to edit translated text from the frontend"
-msgstr ""
-
-#: includes/class-wpait-settings.php
-msgid "Save settings"
-msgstr ""
-
-#: includes/class-wpait-switcher.php
-msgid "Select language"
-msgstr ""
-
-#: includes/class-wpait-widget.php
-msgid "AIT Multilingual Translate Switcher"
-msgstr ""
-
-#: includes/class-wpait-widget.php
-msgid "Language switcher for AIT Multilingual Translate."
-msgstr ""
-
-#: includes/class-wpait-widget.php
-msgid "Title:"
-msgstr ""
-
+#. Plugin URI of the plugin
+#. Author URI of the plugin
 #: ait-multilingual-translate.php
+msgid "https://wp-ai.itdesign.biz"
+msgstr ""
+
+#. Description of the plugin
+#: ait-multilingual-translate.php
+msgid "AI-powered multilingual translation plugin compatible with WooCommerce and Elementor, with SEO-friendly URLs and frontend editing support."
+msgstr ""
+
+#. Author of the plugin
+#: ait-multilingual-translate.php
+msgid "sotter IT Design"
+msgstr ""
+
+#: ait-multilingual-translate.php:282
+#: ait-multilingual-translate.php:283
 msgid "AI Translate"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:294
 msgid "Dashboard"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:302
+#: ait-multilingual-translate.php:303
 msgid "Translations"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:311
+#: ait-multilingual-translate.php:312
+#: ait-multilingual-translate.php:381
 msgid "Scanner"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:318
+#: ait-multilingual-translate.php:1482
+#: ait-multilingual-translate.php:11943
+#: includes/class-aitmt-plugin.php:44
+msgid "Settings"
+msgstr ""
+
+#: ait-multilingual-translate.php:319
+#: ait-multilingual-translate.php:392
+msgid "Tools & Support"
+msgstr ""
+
+#: ait-multilingual-translate.php:323
+#: ait-multilingual-translate.php:324
+#: includes/class-aitmt-scanner.php:1032
+#: includes/class-aitmt-scanner.php:1095
+msgid "Usage"
+msgstr ""
+
+#: ait-multilingual-translate.php:332
+#: ait-multilingual-translate.php:333
+#: ait-multilingual-translate.php:390
+#: ait-multilingual-translate.php:1634
+#: ait-multilingual-translate.php:10152
+#: ait-multilingual-translate.php:10290
+#: ait-multilingual-translate.php:12414
 msgid "Report Bug"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:341
+#: ait-multilingual-translate.php:342
+#: ait-multilingual-translate.php:391
 msgid "Feedback"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:350
+#: ait-multilingual-translate.php:351
+#: ait-multilingual-translate.php:388
+#: ait-multilingual-translate.php:10339
 msgid "Setup Wizard"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:359
+#: ait-multilingual-translate.php:360
+#: ait-multilingual-translate.php:389
+#: ait-multilingual-translate.php:12408
 msgid "Support"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:368
+#: ait-multilingual-translate.php:369
+#: ait-multilingual-translate.php:385
+#: ait-multilingual-translate.php:11273
+#: ait-multilingual-translate.php:12525
 msgid "Debugger"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:380
+msgid "Translation Tools"
+msgstr ""
+
+#: ait-multilingual-translate.php:381
+msgid "Choose the content to collect for translation."
+msgstr ""
+
+#: ait-multilingual-translate.php:382
+#: includes/class-aitmt-scanner.php:1028
+msgid "Scanner Preview"
+msgstr ""
+
+#: ait-multilingual-translate.php:382
+msgid "Inspect individual fields and manage exclusions."
+msgstr ""
+
+#: ait-multilingual-translate.php:383
+msgid "Queue Management"
+msgstr ""
+
+#: ait-multilingual-translate.php:383
+msgid "Review progress, pause work or resume a queue."
+msgstr ""
+
+#: ait-multilingual-translate.php:384
+msgid "Diagnostics & Maintenance"
+msgstr ""
+
+#: ait-multilingual-translate.php:385
+msgid "Inspect provider responses, routes and diagnostic events."
+msgstr ""
+
+#: ait-multilingual-translate.php:386
+#: includes/class-aitmt-runtime-maintenance.php:395
+#: includes/class-aitmt-runtime-maintenance.php:396
+msgid "Database Maintenance"
+msgstr ""
+
+#: ait-multilingual-translate.php:386
+msgid "Review stored records before cleanup or rebuilding."
+msgstr ""
+
+#: ait-multilingual-translate.php:387
+msgid "Setup & Support"
+msgstr ""
+
+#: ait-multilingual-translate.php:388
+msgid "Set languages, credentials and spending limits."
+msgstr ""
+
+#: ait-multilingual-translate.php:389
+msgid "Find documentation and support contacts."
+msgstr ""
+
+#: ait-multilingual-translate.php:390
+msgid "Preview diagnostics and report a reproducible problem."
+msgstr ""
+
+#: ait-multilingual-translate.php:391
+msgid "Send a suggestion to the plugin team."
+msgstr ""
+
+#: ait-multilingual-translate.php:418
+msgid "Stopped"
+msgstr ""
+
+#: ait-multilingual-translate.php:418
+msgid "Running"
+msgstr ""
+
+#: ait-multilingual-translate.php:419
+msgid "Paused"
+msgstr ""
+
+#: ait-multilingual-translate.php:419
+msgid "Completed"
+msgstr ""
+
+#: ait-multilingual-translate.php:420
+msgid "Ready to start"
+msgstr ""
+
+#: ait-multilingual-translate.php:420
+msgid "Waiting for rate limit"
+msgstr ""
+
+#: ait-multilingual-translate.php:421
+msgid "Waiting for daily quota"
+msgstr ""
+
+#: ait-multilingual-translate.php:422
+msgid "Waiting for monthly quota"
+msgstr ""
+
+#: ait-multilingual-translate.php:423
+msgid "Waiting for provider"
+msgstr ""
+
+#: ait-multilingual-translate.php:423
+msgid "Waiting for another worker"
+msgstr ""
+
+#: ait-multilingual-translate.php:424
+msgid "Check provider configuration"
+msgstr ""
+
+#: ait-multilingual-translate.php:424
+#: ait-multilingual-translate.php:11189
+msgid "Blocked"
+msgstr ""
+
+#: ait-multilingual-translate.php:424
+#: ait-multilingual-translate.php:11196
+#: includes/class-aitmt-scanner.php:873
+msgid "Failed"
+msgstr ""
+
+#: ait-multilingual-translate.php:446
+msgid "Not tested with current settings"
+msgstr ""
+
+#: ait-multilingual-translate.php:446
+msgid "API key missing"
+msgstr ""
+
+#: ait-multilingual-translate.php:448
+msgid "Connection verified"
+msgstr ""
+
+#: ait-multilingual-translate.php:448
+msgid "Last test unsuccessful"
+msgstr ""
+
+#: ait-multilingual-translate.php:457
+msgid "Translation provider"
+msgstr ""
+
+#: ait-multilingual-translate.php:458
+msgid "Language route"
+msgstr ""
+
+#: ait-multilingual-translate.php:458
+msgid "No target languages"
+msgstr ""
+
+#: ait-multilingual-translate.php:459
+msgid "Published translations"
+msgstr ""
+
+#: ait-multilingual-translate.php:459
+msgid "Across enabled target languages"
+msgstr ""
+
+#: ait-multilingual-translate.php:460
+msgid "Pending jobs"
+msgstr ""
+
+#: ait-multilingual-translate.php:461
+msgid "Translation dashboard"
+msgstr ""
+
+#: ait-multilingual-translate.php:466
+msgid "Current queue session"
+msgstr ""
+
+#: ait-multilingual-translate.php:466
+msgid "Handled jobs include skips and failures. Completion does not measure how much of the website is translated."
+msgstr ""
+
+#: ait-multilingual-translate.php:470
+#: ait-multilingual-translate.php:1483
+msgid "Donate"
+msgstr ""
+
+#. translators: %s: scheduled time in the site timezone.
+#: ait-multilingual-translate.php:482
+#, php-format
+msgid "Next scheduled execution: %s"
+msgstr ""
+
+#. translators: %s: scheduled time in the site timezone.
+#: ait-multilingual-translate.php:482
+msgid "No background run scheduled."
+msgstr ""
+
+#: ait-multilingual-translate.php:483
+msgid "WordPress traffic-triggered Cron is disabled. A system scheduler must run due events."
+msgstr ""
+
+#: ait-multilingual-translate.php:486
+msgid "Translate website"
+msgstr ""
+
+#: ait-multilingual-translate.php:487
+msgid "Scan the selected content, then review the estimate and confirm translation."
+msgstr ""
+
+#: ait-multilingual-translate.php:491
+#: ait-multilingual-translate.php:10813
+msgid "Resume"
+msgstr ""
+
+#: ait-multilingual-translate.php:491
+#: ait-multilingual-translate.php:10808
+msgid "Pause"
+msgstr ""
+
+#: ait-multilingual-translate.php:578
 msgid "Public Beta Build"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Support Development"
+#: ait-multilingual-translate.php:679
+msgid "Provider Pricing Notice"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Support AIT Multilingual Translate"
+#: ait-multilingual-translate.php:680
+msgid "This provider may require a paid API account. Before translating your website, configure a free tier if available, daily quota, monthly budget, and billing alerts. AIT Multilingual Translate minimizes API usage with Translation Memory, cache reuse, duplicate detection, and small batches."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AIT Multilingual Translate is currently in Public Beta and includes temporary full feature access while the platform is actively tested and improved."
+#: ait-multilingual-translate.php:681
+msgid "Continue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Users who support the project with a donation during the Public Beta period may receive a significant discount or special early-supporter offer for the future commercial release of AIT Multilingual Translate."
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Your support helps improve the plugin, optimize AI providers, expand language support, and accelerate development."
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "AIT Multilingual Translate is currently in Public Beta. Please make a backup before bulk translating production websites."
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Send Feedback"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Cheap"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Balanced"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Premium"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Neutral / Accurate"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "SEO Optimized"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Marketing"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "eCommerce"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Formal"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Casual"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Technical"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Legal"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Luxury Brand"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Friendly"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Custom Prompt"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Display the AIT Multilingual Translate language switcher."
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "AI Translate Language Switcher"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Layout type"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Buttons"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Flags only"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Flags + language name"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Language name only"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Show flags"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Yes"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "No"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Show language name"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Show language code"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Show current language"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Hide current language"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Open links in current page"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Orientation"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Horizontal"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Vertical"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Alignment"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Left"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Center"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Right"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Switcher Style"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Text color"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Hover color"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Active language color"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Background color"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Border color"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Dropdown background"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Border radius"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Padding"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Gap between items"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Dropdown width"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Dropdown shadow"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Add the language switcher to a WordPress menu."
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Show flag"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Menu display mode"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "List mode"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Dropdown mode"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Current language switcher"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "All enabled languages"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Specific language: %s"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Add to Menu"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Editing on"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Save"
-msgstr ""
-
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:682
+#: ait-multilingual-translate.php:5558
 msgid "Cancel"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "No editable translation text found yet. Scan/process the queue, or click source text that is highlighted for admins."
+#: ait-multilingual-translate.php:683
+#: ait-multilingual-translate.php:2565
+msgid "Test connection"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Target: %s"
+#: ait-multilingual-translate.php:684
+msgid "Testing connection..."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Every 5 minutes"
+#: ait-multilingual-translate.php:685
+msgid "Provider test failed."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translation memory hit"
+#: ait-multilingual-translate.php:730
+#: ait-multilingual-translate.php:769
+#: ait-multilingual-translate.php:789
+#: ait-multilingual-translate.php:845
+#: ait-multilingual-translate.php:1718
+#: ait-multilingual-translate.php:1746
+#: ait-multilingual-translate.php:1771
+#: ait-multilingual-translate.php:1794
+#: ait-multilingual-translate.php:8312
+#: ait-multilingual-translate.php:8354
+#: ait-multilingual-translate.php:9028
+#: ait-multilingual-translate.php:9054
+#: ait-multilingual-translate.php:9180
+#: ait-multilingual-translate.php:9389
+#: ait-multilingual-translate.php:9426
+#: ait-multilingual-translate.php:9492
+#: ait-multilingual-translate.php:9545
+#: ait-multilingual-translate.php:11443
+#: ait-multilingual-translate.php:11464
+#: ait-multilingual-translate.php:11488
+#: ait-multilingual-translate.php:11509
+#: ait-multilingual-translate.php:11537
+#: ait-multilingual-translate.php:11558
+#: ait-multilingual-translate.php:11578
+#: ait-multilingual-translate.php:11607
+#: ait-multilingual-translate.php:11658
+#: ait-multilingual-translate.php:11694
+#: ait-multilingual-translate.php:11734
+#: includes/class-aitmt-frontend-editor.php:54
+#: includes/class-aitmt-frontend-editor.php:79
+#: includes/class-aitmt-public-coverage.php:240
+#: includes/class-aitmt-runtime-maintenance.php:601
+#: includes/class-aitmt-runtime-maintenance.php:623
+#: includes/class-aitmt-scanner.php:594
+#: includes/class-aitmt-scanner.php:702
+#: includes/class-aitmt-scanner.php:953
+msgid "Permission denied."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translated via %s"
+#: ait-multilingual-translate.php:794
+#: ait-multilingual-translate.php:851
+msgid "Invalid provider."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Invalid target language."
+#: ait-multilingual-translate.php:890
+msgid "The provider returned no translation."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "No import file uploaded."
+#: ait-multilingual-translate.php:895
+msgid "Connection test succeeded. The settings were tested without being saved."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "The message could not be sent. Please check WordPress email delivery on this site."
+#: ait-multilingual-translate.php:1571
+msgid "Support Development"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Please confirm consent before sending diagnostic information."
+#: ait-multilingual-translate.php:1614
+msgid "Support plugin development"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AI Translate - Report Bug"
+#: ait-multilingual-translate.php:1615
+msgid "Help us improve AIT Multilingual Translate, develop new features and maintain compatibility with WordPress."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Send a safe technical report for Public Beta troubleshooting."
+#: ait-multilingual-translate.php:1616
+msgid "Your voluntary support helps us continue improving translation reliability, performance and usability."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Bug report sent. Thank you for helping test AIT Multilingual Translate."
+#: ait-multilingual-translate.php:1619
+msgid "Support us via PayPal"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "The technical report includes WordPress, WooCommerce, PHP, plugin, language, provider, queue, and route status. Sensitive values are redacted before sending."
+#: ait-multilingual-translate.php:1621
+msgid "About supporting development"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Name"
+#: ait-multilingual-translate.php:1623
+msgid "Thank you for supporting independent plugin development."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Email"
+#: ait-multilingual-translate.php:1632
+msgid "AIT Multilingual Translate is currently in Public Beta. Please make a backup before bulk translating production websites."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Website"
+#: ait-multilingual-translate.php:1635
+#: ait-multilingual-translate.php:10291
+#: ait-multilingual-translate.php:12413
+msgid "Send Feedback"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Problem type"
+#: ait-multilingual-translate.php:2393
+#: ait-multilingual-translate.php:2399
+#: ait-multilingual-translate.php:2405
+#: ait-multilingual-translate.php:2411
+#: ait-multilingual-translate.php:2416
+#: ait-multilingual-translate.php:2429
+#: ait-multilingual-translate.php:2435
+#: ait-multilingual-translate.php:2441
+#: ait-multilingual-translate.php:2448
+#: ait-multilingual-translate.php:2454
+#: ait-multilingual-translate.php:2460
+#: ait-multilingual-translate.php:2475
+msgid "API key"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translation issue"
+#: ait-multilingual-translate.php:2394
+#: ait-multilingual-translate.php:2400
+#: ait-multilingual-translate.php:2406
+#: ait-multilingual-translate.php:2430
+#: ait-multilingual-translate.php:2443
+#: ait-multilingual-translate.php:2449
+#: ait-multilingual-translate.php:2455
+#: ait-multilingual-translate.php:2470
+#: ait-multilingual-translate.php:2476
+msgid "Model"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "WooCommerce issue"
+#: ait-multilingual-translate.php:2419
+msgid "Endpoint plan"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Elementor issue"
+#: ait-multilingual-translate.php:2421
+msgid "DeepL API Free"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Frontend editor issue"
+#: ait-multilingual-translate.php:2422
+msgid "DeepL API Pro"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Provider / API issue"
+#: ait-multilingual-translate.php:2436
+#: ait-multilingual-translate.php:2442
+msgid "Folder ID"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Install / update issue"
+#: ait-multilingual-translate.php:2463
+msgid "API region"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Other"
+#: ait-multilingual-translate.php:2465
+msgid "United States"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Short description"
+#: ait-multilingual-translate.php:2466
+msgid "Singapore / international"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Steps to reproduce"
+#: ait-multilingual-translate.php:2467
+msgid "China"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "1. Open page...\\n2. Switch language...\\n3. Expected...\\n4. Actual..."
+#: ait-multilingual-translate.php:2539
+msgid "Configured - enter a new value to replace it"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Attach technical log"
+#: ait-multilingual-translate.php:2539
+msgid "Not configured"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "I agree to send this report and redacted technical diagnostics to info@itdesign.biz."
+#: ait-multilingual-translate.php:2541
+msgid "Clear saved key"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Send bug report"
+#: ait-multilingual-translate.php:2558
+msgid "Test target language"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AI Translate - Feedback"
+#: ait-multilingual-translate.php:2570
+msgid "Keys are never printed back into the page. Leave a key field empty to keep the saved value, or use Clear saved key to remove it."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Share Public Beta feedback, feature requests, and translation notes."
+#: ait-multilingual-translate.php:2580
+#: ait-multilingual-translate.php:2632
+#: ait-multilingual-translate.php:2666
+#: ait-multilingual-translate.php:2682
+#: ait-multilingual-translate.php:2698
+#: ait-multilingual-translate.php:2714
+#: ait-multilingual-translate.php:2730
+#: ait-multilingual-translate.php:2746
+#: ait-multilingual-translate.php:2762
+#: ait-multilingual-translate.php:2786
+msgid "Usage Based"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Feedback sent. Thank you for shaping AIT Multilingual Translate."
+#: ait-multilingual-translate.php:2581
+msgid "OpenAI API usage is billed by your OpenAI account. Start with a small budget and the cheapest recommended translation model."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Feedback / Feature Request"
+#: ait-multilingual-translate.php:2583
+msgid "Monthly budget: $5 while testing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Type"
+#: ait-multilingual-translate.php:2584
+msgid "Soft alert: $3, hard limit: $5 where available"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Bug"
+#: ait-multilingual-translate.php:2585
+msgid "Use gpt-4o-mini with temperature 0.1"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Feature request"
+#: ait-multilingual-translate.php:2586
+msgid "Keep Translation Memory, duplicate detection, and queue mode enabled"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Message"
+#: ait-multilingual-translate.php:2587
+msgid "Use small batches of 3-5 strings until quota is confirmed"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "I agree to send this feedback to info@itdesign.biz."
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "AI Translate - Support"
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Support the free Public Beta and help prioritize the roadmap."
-msgstr ""
-
-#: ait-multilingual-translate.php
-msgid "Need help?"
-msgstr ""
-
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:2590
+#: ait-multilingual-translate.php:2607
+#: ait-multilingual-translate.php:2624
+#: ait-multilingual-translate.php:2641
+#: ait-multilingual-translate.php:2658
+#: ait-multilingual-translate.php:2674
+#: ait-multilingual-translate.php:2690
+#: ait-multilingual-translate.php:2706
+#: ait-multilingual-translate.php:2722
+#: ait-multilingual-translate.php:2738
+#: ait-multilingual-translate.php:2754
+#: ait-multilingual-translate.php:2770
+#: ait-multilingual-translate.php:10292
 msgid "Documentation"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Plugin Website"
+#: ait-multilingual-translate.php:2591
+#: ait-multilingual-translate.php:2608
+#: ait-multilingual-translate.php:2625
+#: ait-multilingual-translate.php:2642
+#: ait-multilingual-translate.php:2659
+#: ait-multilingual-translate.php:2675
+#: ait-multilingual-translate.php:2691
+#: ait-multilingual-translate.php:2707
+#: ait-multilingual-translate.php:2723
+#: ait-multilingual-translate.php:2739
+#: ait-multilingual-translate.php:2755
+#: ait-multilingual-translate.php:2771
+msgid "Pricing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Public Beta Notice"
+#: ait-multilingual-translate.php:2592
+#: ait-multilingual-translate.php:2609
+#: ait-multilingual-translate.php:2626
+#: ait-multilingual-translate.php:2643
+#: ait-multilingual-translate.php:2660
+#: ait-multilingual-translate.php:2676
+#: ait-multilingual-translate.php:2692
+#: ait-multilingual-translate.php:2708
+#: ait-multilingual-translate.php:2724
+#: ait-multilingual-translate.php:2740
+#: ait-multilingual-translate.php:2756
+#: ait-multilingual-translate.php:2772
+msgid "Quota settings"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "This Public Beta includes temporary unrestricted access for testing and feedback purposes. Commercial licensing and additional editions may be introduced in future releases."
+#: ait-multilingual-translate.php:2593
+#: ait-multilingual-translate.php:2610
+#: ait-multilingual-translate.php:2627
+#: ait-multilingual-translate.php:2644
+#: ait-multilingual-translate.php:2661
+#: ait-multilingual-translate.php:2677
+#: ait-multilingual-translate.php:2693
+#: ait-multilingual-translate.php:2709
+#: ait-multilingual-translate.php:2725
+#: ait-multilingual-translate.php:2741
+#: ait-multilingual-translate.php:2757
+#: ait-multilingual-translate.php:2773
+msgid "Budget settings"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Support contact"
+#: ait-multilingual-translate.php:2598
+#: ait-multilingual-translate.php:2649
+msgid "Free Tier Available"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AI Translate - Onboarding"
+#: ait-multilingual-translate.php:2599
+msgid "Gemini may offer a free tier, but rate limits can be low and paid billing may apply depending on your Google AI/GCP configuration."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Set up languages, provider keys, scanning, queue translation, and frontend editing."
+#: ait-multilingual-translate.php:2601
+msgid "Use the free tier where available"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Onboarding settings saved."
+#: ait-multilingual-translate.php:2602
+msgid "Use a Flash model for testing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Welcome"
+#: ait-multilingual-translate.php:2603
+msgid "Enable quota limits and billing alerts in Google tools"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AIT Multilingual Translate adds AI translation, WooCommerce support, frontend editing, SEO-friendly language URLs, and saved translation memory. This is a Public Beta, so make a backup before bulk translating production websites."
+#: ait-multilingual-translate.php:2604
+msgid "Keep batches small and process the queue manually first"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Auto: WordPress site language"
+#: ait-multilingual-translate.php:2615
+msgid "Paid API"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Google Translate"
+#: ait-multilingual-translate.php:2616
+msgid "xAI API access usually requires an active paid account or credits. Use the lowest-cost model available to your account."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "DeepL"
+#: ait-multilingual-translate.php:2618
+msgid "Confirm account credits before testing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Google Gemini"
+#: ait-multilingual-translate.php:2619
+msgid "Use the lowest-cost mini/lightweight model where available"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Grok / xAI"
+#: ait-multilingual-translate.php:2620
+msgid "Set usage alerts in xAI Console if available"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Saved translations are reused. The provider is used only for queue items that still need translation."
+#: ait-multilingual-translate.php:2621
+msgid "Run one small manual queue batch before Translate All"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "API Keys"
+#: ait-multilingual-translate.php:2633
+msgid "Google Cloud Translation API is billed by characters. Set Google Cloud quotas and billing alerts before bulk translation."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Google Translate API key"
+#: ait-multilingual-translate.php:2635
+msgid "Enable Cloud Translation API only for the intended project"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "DeepL API key"
+#: ait-multilingual-translate.php:2636
+msgid "Set daily quota and request limits"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Gemini API key"
+#: ait-multilingual-translate.php:2637
+msgid "Create billing alerts and budgets in Google Cloud Billing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Grok API key"
+#: ait-multilingual-translate.php:2638
+msgid "Keep plugin monthly and per-request character limits enabled"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Allow administrators to edit translations from the frontend"
+#: ait-multilingual-translate.php:2650
+msgid "DeepL API can be used with a free endpoint when your key supports it. Monitor monthly character usage in your DeepL account."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Save setup"
+#: ait-multilingual-translate.php:2652
+msgid "Use DeepL Free endpoint when possible"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Scan and Translate"
+#: ait-multilingual-translate.php:2653
+msgid "Monitor monthly character usage in DeepL account"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Scan"
+#: ait-multilingual-translate.php:2654
+msgid "Use plugin character limits as an extra safety stop"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Collect site strings into the saved translation queue."
+#: ait-multilingual-translate.php:2655
+msgid "Run small manual batches before translating the full queue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Scan site strings"
+#: ait-multilingual-translate.php:2667
+msgid "Anthropic API usage is billed by your Anthropic account. Start with a Haiku model and a small workspace spending limit."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translate"
+#: ait-multilingual-translate.php:2669
+msgid "Use the configured Haiku model for initial tests"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Start one translation queue batch. Repeat or enable background processing later in Advanced mode."
+#: ait-multilingual-translate.php:2670
+msgid "Set a workspace spending limit before bulk translation"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Start translation queue"
+#: ait-multilingual-translate.php:2671
+msgid "Keep batches small until provider limits are confirmed"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Finish setup"
+#: ait-multilingual-translate.php:2683
+msgid "Yandex Cloud Translate usage depends on your Yandex Cloud billing account and quotas."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Open dashboard"
+#: ait-multilingual-translate.php:2685
+msgid "Use a dedicated service account and folder"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Save visible translations"
+#: ait-multilingual-translate.php:2686
+msgid "Set provider-side quotas before processing a large queue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "First"
+#: ait-multilingual-translate.php:2687
+msgid "Test with one small manual batch first"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Previous"
+#: ait-multilingual-translate.php:2699
+msgid "YandexGPT usage depends on your Yandex Cloud Foundation Models billing account and quotas."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Next"
+#: ait-multilingual-translate.php:2701
+msgid "Use the lite model while testing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last"
+#: ait-multilingual-translate.php:2702
+msgid "Set provider-side quotas and billing notifications"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AI Translate - Translations"
+#: ait-multilingual-translate.php:2703
+msgid "Use Translation Memory and small queue batches"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Edit each source string per target language. Empty fields can be filled manually or translated from the queue."
+#: ait-multilingual-translate.php:2715
+msgid "Mistral API usage is billed according to the model and account plan selected in La Plateforme."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translations Matrix"
+#: ait-multilingual-translate.php:2717
+msgid "Use mistral-small-latest for initial translation tests"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Scan new strings"
+#: ait-multilingual-translate.php:2718
+msgid "Configure provider-side usage controls before bulk translation"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Process queue"
+#: ait-multilingual-translate.php:2719
+msgid "Keep queue batches small until limits are confirmed"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Per page"
+#: ait-multilingual-translate.php:2731
+msgid "DeepSeek API usage is charged to your DeepSeek platform balance according to the selected model."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Search"
+#: ait-multilingual-translate.php:2733
+msgid "Use the Flash model for initial tests"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Source text or hash..."
+#: ait-multilingual-translate.php:2734
+msgid "Add only a small prepaid balance while testing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Status"
+#: ait-multilingual-translate.php:2735
+msgid "Process a small manual queue batch before Translate All"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "All strings"
+#: ait-multilingual-translate.php:2747
+msgid "Alibaba Cloud Model Studio usage and availability depend on the selected region, model, and account plan."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Needs translation"
+#: ait-multilingual-translate.php:2749
+msgid "Choose the correct Model Studio region before creating a key"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translated"
+#: ait-multilingual-translate.php:2750
+msgid "Use the Flash model for initial tests where available"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Filter"
+#: ait-multilingual-translate.php:2751
+msgid "Configure billing alerts in Alibaba Cloud before bulk translation"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Reset"
+#: ait-multilingual-translate.php:2763
+msgid "Baidu AI Cloud Qianfan usage depends on the selected ERNIE model and your cloud account billing configuration."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last bulk save:"
+#: ait-multilingual-translate.php:2765
+msgid "Confirm Qianfan access and regional availability first"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Export / Import"
+#: ait-multilingual-translate.php:2766
+msgid "Configure cloud account quotas or alerts before bulk translation"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Export translations"
+#: ait-multilingual-translate.php:2767
+msgid "Run a single provider test before queue processing"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Export language"
+#: ait-multilingual-translate.php:2787
+msgid "Provider pricing depends on your provider account plan."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Format"
+#: ait-multilingual-translate.php:2799
+msgid "No plugin-side daily character limit is configured."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Import translations"
+#: ait-multilingual-translate.php:2803
+msgid "No plugin-side monthly character limit is configured."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Import language"
+#: ait-multilingual-translate.php:2807
+msgid "No plugin-side per-request character limit is configured."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "CSV columns: source_text and translated_text. PO/MO import uses msgid as the original string and msgstr as the saved translation."
+#: ait-multilingual-translate.php:2811
+msgid "Batch size is higher than the safest free-tier recommendation of 3-5 strings."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Select target languages first."
+#: ait-multilingual-translate.php:2815
+msgid "Background queue processing is enabled. Use it only after confirming provider quotas."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "No strings collected yet. Run the scanner or open translated pages once to collect frontend strings."
+#: ait-multilingual-translate.php:2819
+msgid "Page-load translation is enabled. This can create API usage while visitors browse."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Original"
+#: ait-multilingual-translate.php:2823
+msgid "Auto scan on save is enabled. Disable it during imports or large WooCommerce edits."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Status:"
+#: ait-multilingual-translate.php:2835
+#: ait-multilingual-translate.php:2847
+#: ait-multilingual-translate.php:2892
+msgid "Unknown (depends on your provider plan)"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AI Translate - Scanner"
+#. translators: %s: Provider name.
+#: ait-multilingual-translate.php:2857
+#, php-format
+msgid "How to configure %s safely"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Collect site strings into the queue, then translate queued strings in controlled batches."
+#. translators: %s: Number of characters.
+#: ait-multilingual-translate.php:2889
+#: ait-multilingual-translate.php:2891
+#, php-format
+msgid "%s character"
+msgid_plural "%s characters"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: Number of characters.
+#: ait-multilingual-translate.php:2889
+#: ait-multilingual-translate.php:2891
+msgid "Unlimited in plugin settings"
+msgstr ""
+
+#: ait-multilingual-translate.php:2895
+msgid "Safe cost estimator"
+msgstr ""
+
+#: ait-multilingual-translate.php:2896
+msgid "These are plugin-side safety estimates only. Provider billing dashboards and quotas remain authoritative."
+msgstr ""
+
+#: ait-multilingual-translate.php:2898
+#: ait-multilingual-translate.php:10393
+#: ait-multilingual-translate.php:11217
+#: ait-multilingual-translate.php:12092
+#: includes/class-aitmt-settings.php:255
+msgid "Provider"
+msgstr ""
+
+#: ait-multilingual-translate.php:2899
+msgid "Characters per request"
+msgstr ""
+
+#: ait-multilingual-translate.php:2900
+msgid "Estimated tokens"
+msgstr ""
+
+#: ait-multilingual-translate.php:2901
+msgid "Estimated monthly requests"
+msgstr ""
+
+#: ait-multilingual-translate.php:2901
+#: includes/class-aitmt-scanner.php:1146
+msgid "Unknown"
+msgstr ""
+
+#: ait-multilingual-translate.php:2902
+msgid "Estimated daily usage"
+msgstr ""
+
+#: ait-multilingual-translate.php:2903
+msgid "Estimated monthly usage"
+msgstr ""
+
+#: ait-multilingual-translate.php:2904
+msgid "Estimated monthly cost"
+msgstr ""
+
+#: ait-multilingual-translate.php:2905
+#: ait-multilingual-translate.php:10428
+#: ait-multilingual-translate.php:12312
+#: includes/class-aitmt-runtime-maintenance.php:470
+#: includes/class-aitmt-settings.php:301
+msgid "Batch size"
+msgstr ""
+
+#: ait-multilingual-translate.php:3030
+msgid "Cheap"
+msgstr ""
+
+#: ait-multilingual-translate.php:3031
+msgid "Balanced"
+msgstr ""
+
+#: ait-multilingual-translate.php:3032
+msgid "Premium"
+msgstr ""
+
+#: ait-multilingual-translate.php:3113
+msgid "Neutral / Accurate"
+msgstr ""
+
+#: ait-multilingual-translate.php:3117
+msgid "SEO Optimized"
+msgstr ""
+
+#: ait-multilingual-translate.php:3121
+msgid "Marketing"
+msgstr ""
+
+#: ait-multilingual-translate.php:3125
+msgid "eCommerce"
+msgstr ""
+
+#: ait-multilingual-translate.php:3129
+msgid "Formal"
+msgstr ""
+
+#: ait-multilingual-translate.php:3133
+msgid "Casual"
+msgstr ""
+
+#: ait-multilingual-translate.php:3137
+#: includes/class-aitmt-scanner.php:1143
+msgid "Technical"
+msgstr ""
+
+#: ait-multilingual-translate.php:3141
+msgid "Legal"
+msgstr ""
+
+#: ait-multilingual-translate.php:3145
+msgid "Luxury Brand"
+msgstr ""
+
+#: ait-multilingual-translate.php:3149
+msgid "Friendly"
+msgstr ""
+
+#: ait-multilingual-translate.php:3153
+msgid "Custom Prompt"
+msgstr ""
+
+#: ait-multilingual-translate.php:3187
+msgid "Provider requests are disabled during discovery."
+msgstr ""
+
+#: ait-multilingual-translate.php:3193
+msgid "The target language is not recognized. Select a supported language before translating."
+msgstr ""
+
+#: ait-multilingual-translate.php:3204
+msgid "Target language is disabled."
+msgstr ""
+
+#: ait-multilingual-translate.php:3224
+#: includes/class-aitmt-provider-registry.php:99
+msgid "The selected translation provider is not available."
+msgstr ""
+
+#: ait-multilingual-translate.php:3227
+msgid "Configure the provider API key before translating."
+msgstr ""
+
+#. translators: %s: requested target locale.
+#: ait-multilingual-translate.php:3260
+#, php-format
+msgid "The provider response does not appear to use the requested target language (%s). The translation was not saved."
+msgstr ""
+
+#. translators: %s: rejected CSS selectors.
+#: ait-multilingual-translate.php:3598
+#, php-format
+msgid "These exclusion selectors are invalid and were not saved: %s"
+msgstr ""
+
+#: ait-multilingual-translate.php:4049
+#: includes/class-aitmt-switcher.php:132
+msgid "Language switcher"
+msgstr ""
+
+#: ait-multilingual-translate.php:4073
+#: includes/class-aitmt-switcher.php:103
+msgid "Select language"
+msgstr ""
+
+#: ait-multilingual-translate.php:4114
+#: includes/class-aitmt-widget.php:13
+msgid "AIT Multilingual Translate Switcher"
+msgstr ""
+
+#: ait-multilingual-translate.php:4115
+msgid "Display the AIT Multilingual Translate language switcher."
+msgstr ""
+
+#: ait-multilingual-translate.php:4141
+#: ait-multilingual-translate.php:12354
+#: includes/class-aitmt-settings.php:346
+msgid "Style"
+msgstr ""
+
+#: ait-multilingual-translate.php:4143
+#: ait-multilingual-translate.php:4215
+#: ait-multilingual-translate.php:12357
+#: includes/class-aitmt-settings.php:349
+msgid "Dropdown"
+msgstr ""
+
+#: ait-multilingual-translate.php:4144
+#: ait-multilingual-translate.php:4214
+#: ait-multilingual-translate.php:12358
+#: includes/class-aitmt-settings.php:350
+msgid "List"
+msgstr ""
+
+#: ait-multilingual-translate.php:4182
+msgid "AI Translate Language Switcher"
+msgstr ""
+
+#: ait-multilingual-translate.php:4204
+#: ait-multilingual-translate.php:4528
+#: ait-multilingual-translate.php:11990
+#: ait-multilingual-translate.php:12347
+#: includes/class-aitmt-settings.php:342
+msgid "Language Switcher"
+msgstr ""
+
+#: ait-multilingual-translate.php:4210
+msgid "Layout type"
+msgstr ""
+
+#: ait-multilingual-translate.php:4216
+msgid "Buttons"
+msgstr ""
+
+#: ait-multilingual-translate.php:4217
+msgid "Flags only"
+msgstr ""
+
+#: ait-multilingual-translate.php:4218
+msgid "Flags + language name"
+msgstr ""
+
+#: ait-multilingual-translate.php:4219
+msgid "Language name only"
+msgstr ""
+
+#: ait-multilingual-translate.php:4227
+msgid "Show flags"
+msgstr ""
+
+#: ait-multilingual-translate.php:4229
+#: ait-multilingual-translate.php:4241
+#: ait-multilingual-translate.php:4253
+#: ait-multilingual-translate.php:4265
+#: ait-multilingual-translate.php:4277
+#: ait-multilingual-translate.php:4289
+msgid "Yes"
+msgstr ""
+
+#: ait-multilingual-translate.php:4230
+#: ait-multilingual-translate.php:4242
+#: ait-multilingual-translate.php:4254
+#: ait-multilingual-translate.php:4266
+#: ait-multilingual-translate.php:4278
+#: ait-multilingual-translate.php:4290
+msgid "No"
+msgstr ""
+
+#: ait-multilingual-translate.php:4239
+#: ait-multilingual-translate.php:4545
+msgid "Show language name"
+msgstr ""
+
+#: ait-multilingual-translate.php:4251
+#: ait-multilingual-translate.php:4546
+msgid "Show language code"
+msgstr ""
+
+#: ait-multilingual-translate.php:4263
+msgid "Show current language"
+msgstr ""
+
+#: ait-multilingual-translate.php:4275
+#: ait-multilingual-translate.php:4547
+msgid "Hide current language"
+msgstr ""
+
+#: ait-multilingual-translate.php:4287
+msgid "Open links in current page"
+msgstr ""
+
+#: ait-multilingual-translate.php:4299
+msgid "Orientation"
+msgstr ""
+
+#: ait-multilingual-translate.php:4303
+msgid "Horizontal"
+msgstr ""
+
+#: ait-multilingual-translate.php:4304
+msgid "Vertical"
+msgstr ""
+
+#: ait-multilingual-translate.php:4312
+msgid "Alignment"
+msgstr ""
+
+#: ait-multilingual-translate.php:4316
+msgid "Left"
+msgstr ""
+
+#: ait-multilingual-translate.php:4317
+msgid "Center"
+msgstr ""
+
+#: ait-multilingual-translate.php:4318
+msgid "Right"
+msgstr ""
+
+#: ait-multilingual-translate.php:4331
+msgid "Switcher Style"
+msgstr ""
+
+#: ait-multilingual-translate.php:4349
+msgid "Text color"
+msgstr ""
+
+#: ait-multilingual-translate.php:4360
+msgid "Hover color"
+msgstr ""
+
+#: ait-multilingual-translate.php:4371
+msgid "Active language color"
+msgstr ""
+
+#: ait-multilingual-translate.php:4382
+msgid "Background color"
+msgstr ""
+
+#: ait-multilingual-translate.php:4393
+msgid "Border color"
+msgstr ""
+
+#: ait-multilingual-translate.php:4404
+msgid "Dropdown background"
+msgstr ""
+
+#: ait-multilingual-translate.php:4415
+msgid "Border radius"
+msgstr ""
+
+#: ait-multilingual-translate.php:4431
+msgid "Padding"
+msgstr ""
+
+#: ait-multilingual-translate.php:4443
+msgid "Gap between items"
+msgstr ""
+
+#: ait-multilingual-translate.php:4456
+msgid "Dropdown width"
+msgstr ""
+
+#: ait-multilingual-translate.php:4475
+msgid "Dropdown shadow"
+msgstr ""
+
+#: ait-multilingual-translate.php:4542
+msgid "Add the language switcher to a WordPress menu."
+msgstr ""
+
+#: ait-multilingual-translate.php:4544
+msgid "Show flag"
+msgstr ""
+
+#: ait-multilingual-translate.php:4549
+msgid "Menu display mode"
+msgstr ""
+
+#: ait-multilingual-translate.php:4550
+msgid "List mode"
+msgstr ""
+
+#: ait-multilingual-translate.php:4551
+msgid "Dropdown mode"
+msgstr ""
+
+#: ait-multilingual-translate.php:4556
+msgid "Current language switcher"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Scanner and Queue"
+#: ait-multilingual-translate.php:4557
+msgid "All enabled languages"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Auto scan on save:"
+#. translators: %s: Language name.
+#: ait-multilingual-translate.php:4562
+#, php-format
+msgid "Specific language: %s"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Background processing:"
+#: ait-multilingual-translate.php:4569
+msgid "Add to Menu"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translation Mode:"
+#: ait-multilingual-translate.php:5531
+msgid "AI Translate Edit"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Quality:"
+#: ait-multilingual-translate.php:5554
+#: includes/class-aitmt-frontend-editor.php:37
+msgid "AI Translate edit"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Cost optimization:"
+#: ait-multilingual-translate.php:5555
+msgid "Editing on"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last scan:"
+#: ait-multilingual-translate.php:5556
+#: includes/class-aitmt-frontend-editor.php:38
+msgid "Edit translation"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last automatic scan:"
+#: ait-multilingual-translate.php:5557
+msgid "Save"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last queue run:"
+#: ait-multilingual-translate.php:5559
+#: includes/class-aitmt-frontend-editor.php:39
+msgid "Auto Translate"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Routes:"
+#: ait-multilingual-translate.php:5560
+#: includes/class-aitmt-frontend-editor.php:40
+msgid "AI translating..."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last background run:"
+#: ait-multilingual-translate.php:5561
+#: includes/class-aitmt-frontend-editor.php:41
+msgid "AI Translation Ready"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Process translation queue"
+#: ait-multilingual-translate.php:5562
+#: ait-multilingual-translate.php:9103
+#: ait-multilingual-translate.php:9119
+#: ait-multilingual-translate.php:9133
+#: includes/class-aitmt-frontend-editor.php:42
+#: includes/class-aitmt-frontend-editor.php:111
+#: includes/class-aitmt-frontend-editor.php:126
+#: includes/class-aitmt-frontend-editor.php:140
+msgid "Translation failed. Please try again."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translate All"
+#: ait-multilingual-translate.php:5563
+#: includes/class-aitmt-frontend-editor.php:43
+msgid "Saving..."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Clear queued strings"
+#: ait-multilingual-translate.php:5564
+#: includes/class-aitmt-frontend-editor.php:44
+msgid "Saved"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translate All uses the active provider and can consume API quota quickly. It runs in safe batches and may stop if provider quota, cooldown, or server time limits are reached."
+#: ait-multilingual-translate.php:5565
+#: includes/class-aitmt-frontend-editor.php:45
+msgid "Could not save translation"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AI Translate - Debugger"
+#: ait-multilingual-translate.php:5566
+msgid "No editable translation text found yet. Scan/process the queue, or click source text that is highlighted for admins."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Check provider access, current route, translation table, and the latest API error."
+#. translators: %s: Target language code.
+#: ait-multilingual-translate.php:5568
+#, php-format
+msgid "Target: %s"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Write extended debug log to a separate file"
+#. translators: %s: translation provider name.
+#: ait-multilingual-translate.php:6402
+#, php-format
+msgid "%s returned an unexpected translation payload."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Save debug settings"
+#. translators: %s: translation provider name.
+#: ait-multilingual-translate.php:6431
+#, php-format
+msgid "%s API key is missing."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Use this only while testing. The file stores route/API events as JSON lines and is cleared by Clear debug log."
+#. translators: %s: translation provider name.
+#: ait-multilingual-translate.php:6470
+#, php-format
+msgid "%s request failed."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last frontend route:"
+#: ait-multilingual-translate.php:6518
+msgid "Claude API key is missing."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last provider test:"
+#: ait-multilingual-translate.php:6552
+msgid "Claude request failed."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "HTTP status:"
+#: ait-multilingual-translate.php:6570
+msgid "Yandex Translate API key and folder ID are required."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Route:"
+#: ait-multilingual-translate.php:6600
+msgid "Yandex Translate request failed."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Debug log"
+#: ait-multilingual-translate.php:6618
+msgid "Yandex Translate returned an unexpected translation payload."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Latest 20 events"
+#: ait-multilingual-translate.php:6630
+msgid "YandexGPT API key and folder ID are required."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Time"
+#: ait-multilingual-translate.php:6666
+msgid "YandexGPT request failed."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Context"
+#: ait-multilingual-translate.php:7723
+msgid "Legacy/missing source"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Test provider translation"
+#: ait-multilingual-translate.php:7727
+msgid "Unknown source"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Download log file"
+#: ait-multilingual-translate.php:8232
+msgid "The previous version stopped at a limit. Review your budget before resuming."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Clear debug log"
+#: ait-multilingual-translate.php:8237
+msgid "Eligible jobs are waiting to start."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Clear provider cooldown"
+#: ait-multilingual-translate.php:8285
+msgid "Background translation is blocked until unknown and technical queue rows are reviewed or cleared."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Debug log file was not found."
+#: ait-multilingual-translate.php:8300
+msgid "Background translation worker started."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:8300
+#: ait-multilingual-translate.php:8473
 msgid "Queue is empty."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translate All stopped after processing %1$d of %2$d queued translation(s): %3$s"
+#: ait-multilingual-translate.php:8320
+msgid "Worker paused by an administrator."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Provider error."
+#: ait-multilingual-translate.php:8323
+msgid "Worker resumed."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translate All processed %1$d of %2$d queued translation(s) in %4$d safe batch(es). %3$d item(s) remain. Run it again or enable background processing; provider quota or server time limits may stop long runs."
+#: ait-multilingual-translate.php:8329
+msgid "Worker stopped by an administrator. Queued rows were preserved."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translate All finished. Processed %1$d queued translation(s) in %2$d safe batch(es)."
+#: ait-multilingual-translate.php:8336
+msgid "Background schedule was rebuilt."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Scan strings, translate them in batches, then edit saved translations on the frontend."
+#: ait-multilingual-translate.php:8341
+msgid "Stale queue lock cleared."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Upload updates are not safe for this install yet."
+#: ait-multilingual-translate.php:8343
+msgid "The queue lock is active and was not cleared."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Repair plugin folder"
+#: ait-multilingual-translate.php:8378
+#: ait-multilingual-translate.php:10922
+msgid "Every 1 minute"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "This copies the current plugin into wp-ai-translate, deactivates this temporary folder, and opens the normal activation link for the repaired copy. It does not delete the old folder automatically."
+#: ait-multilingual-translate.php:8379
+#: ait-multilingual-translate.php:10922
+msgid "Every 2 minutes"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Settings saved."
+#: ait-multilingual-translate.php:8380
+#: ait-multilingual-translate.php:10922
+msgid "Every 5 minutes"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AIT Multilingual Translate is using the single-file queued translation engine. Pages use saved translations first; new strings are collected into the queue for batch translation."
+#: ait-multilingual-translate.php:8381
+#: ait-multilingual-translate.php:10922
+msgid "Every 10 minutes"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Last translation error:"
+#: ait-multilingual-translate.php:8382
+#: ait-multilingual-translate.php:10922
+msgid "Every 15 minutes"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AIT Multilingual Translate sections"
+#: ait-multilingual-translate.php:8383
+#: ait-multilingual-translate.php:10922
+msgid "Every 30 minutes"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "General"
+#: ait-multilingual-translate.php:8384
+#: ait-multilingual-translate.php:10922
+msgid "Hourly"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Providers"
+#: ait-multilingual-translate.php:8958
+msgid "An old AIT debug log remains in uploads. Move it outside the public web root before enabling diagnostics."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "SEO & URLs"
+#: ait-multilingual-translate.php:9037
+#: ait-multilingual-translate.php:9062
+#: includes/class-aitmt-frontend-editor.php:63
+#: includes/class-aitmt-frontend-editor.php:87
+msgid "Missing translation data."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Queue"
+#: ait-multilingual-translate.php:9043
+#: includes/class-aitmt-frontend-editor.php:69
+msgid "Translation was not saved."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Interface mode"
+#: ait-multilingual-translate.php:9046
+#: includes/class-aitmt-frontend-editor.php:72
+msgid "Translation saved."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Basic"
+#: ait-multilingual-translate.php:9066
+#: includes/class-aitmt-frontend-editor.php:91
+msgid "Source and target languages are the same."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Advanced"
+#: ait-multilingual-translate.php:9070
+msgid "This text looks technical or non-translatable and was not sent to the provider."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Basic mode shows the setup needed for everyday translation. Advanced mode reveals queue diagnostics, provider internals, scanner details, routes, and logs."
+#: ait-multilingual-translate.php:9075
+#: ait-multilingual-translate.php:9126
+#: includes/class-aitmt-frontend-editor.php:95
+#: includes/class-aitmt-frontend-editor.php:133
+msgid "No translation provider configured."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Build status"
+#: ait-multilingual-translate.php:9085
+msgid "Translation memory hit"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Public Beta preparation build."
+#. translators: %s: Active translation provider label.
+#: ait-multilingual-translate.php:9110
+#, php-format
+msgid "Translated via %s"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Feature flag helpers are prepared for future package variants. All current beta features remain enabled."
+#: ait-multilingual-translate.php:9130
+#: includes/class-aitmt-frontend-editor.php:137
+msgid "Provider rate limit reached."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "This is the language your original site content is written in. Auto uses the WordPress site language."
+#: ait-multilingual-translate.php:9502
+#: ait-multilingual-translate.php:9571
+msgid "Invalid target language."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Select only the languages you want visitors to use. Every selected target language creates its own saved translation rows."
+#: ait-multilingual-translate.php:9556
+msgid "No valid import file was uploaded."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "The provider used for new queue translations. Already saved manual/published translations are reused and are not sent again."
+#: ait-multilingual-translate.php:9559
+msgid "Import file must be smaller than 10 MB."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Provider capabilities"
+#: ait-multilingual-translate.php:9567
+msgid "The uploaded file extension must match the selected import format."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Active"
+#: ait-multilingual-translate.php:10129
+msgid "The message could not be sent. Please check WordPress email delivery on this site."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Planned"
+#: ait-multilingual-translate.php:10132
+msgid "Please confirm consent before sending diagnostic information."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Provider cards show active integrations plus planned architecture targets. Planned providers are documented but are not enabled until their API layer is added in a future release."
+#: ait-multilingual-translate.php:10145
+msgid "AI Translate - Report Bug"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Create a key in the OpenAI dashboard, then paste it here."
+#: ait-multilingual-translate.php:10146
+msgid "Send a safe technical report for Public Beta troubleshooting."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Open API keys page"
+#: ait-multilingual-translate.php:10148
+msgid "Bug report sent. Thank you for helping test AIT Multilingual Translate."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Use a model available to your OpenAI account. If quota/billing is missing, the provider returns 429."
+#: ait-multilingual-translate.php:10153
+msgid "The technical report includes WordPress, WooCommerce, PHP, plugin, language, provider, queue, and route status. Sensitive values are redacted before sending."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Create a Gemini key in Google AI Studio, then paste it here."
+#: ait-multilingual-translate.php:10159
+#: ait-multilingual-translate.php:10232
+msgid "Name"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Open Google AI Studio API keys"
+#: ait-multilingual-translate.php:10163
+#: ait-multilingual-translate.php:10236
+msgid "Email"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Gemini model"
+#: ait-multilingual-translate.php:10167
+msgid "Website"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "For testing, use a small batch size because Gemini free tier limits can be very low."
+#: ait-multilingual-translate.php:10171
+msgid "Problem type"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Create an xAI API key, then paste it here."
+#: ait-multilingual-translate.php:10173
+#: ait-multilingual-translate.php:10244
+msgid "Translation issue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Open xAI Console"
+#: ait-multilingual-translate.php:10174
+#: ait-multilingual-translate.php:10245
+msgid "WooCommerce issue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Grok model"
+#: ait-multilingual-translate.php:10175
+#: ait-multilingual-translate.php:10246
+msgid "Elementor issue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Use a model enabled for your xAI account. A 403 usually means the key cannot access the selected model or billing is not ready."
+#: ait-multilingual-translate.php:10176
+msgid "Frontend editor issue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Uses Google Cloud Translation Basic v2. Enable Cloud Translation API in Google Cloud and use an API key with billing/quota configured."
+#: ait-multilingual-translate.php:10177
+msgid "Provider / API issue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Google docs"
+#: ait-multilingual-translate.php:10178
+msgid "Install / update issue"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "DeepL has separate api-free.deepl.com and api.deepl.com endpoints. Pick the endpoint that matches your key."
+#: ait-multilingual-translate.php:10179
+#: ait-multilingual-translate.php:10247
+msgid "Other"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "DeepL docs"
+#: ait-multilingual-translate.php:10184
+msgid "Short description"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "DeepL plan"
+#: ait-multilingual-translate.php:10188
+msgid "Steps to reproduce"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "api-free.deepl.com endpoint"
+#: ait-multilingual-translate.php:10189
+msgid "1. Open page...\\n2. Switch language...\\n3. Expected...\\n4. Actual..."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "api.deepl.com endpoint"
+#: ait-multilingual-translate.php:10193
+msgid "Include diagnostic event counts (no raw logs)"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Match this setting to the endpoint assigned to your DeepL API key."
+#: ait-multilingual-translate.php:10195
+#: ait-multilingual-translate.php:10259
+msgid "Preview diagnostics"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translation Style / Tone of Voice"
+#: ait-multilingual-translate.php:10197
+msgid "Optional event counts, included only when selected:"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Set the global translation style for prompt-based AI providers. Per content type modes for pages, posts, WooCommerce products, SEO meta, buttons, and short strings are planned for a future version."
+#: ait-multilingual-translate.php:10203
+msgid "I agree to send this report and redacted technical diagnostics to info@itdesign.biz."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Global Translation Mode"
+#: ait-multilingual-translate.php:10205
+msgid "Send bug report"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Tone of Voice affects AI-based translations only. Use Neutral mode for accurate translation, SEO mode for search-oriented content, and eCommerce mode for product pages."
+#: ait-multilingual-translate.php:10219
+msgid "AI Translate - Feedback"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Tone of Voice is applied to prompt-based AI providers: OpenAI, Gemini, Grok/xAI, Claude, YandexGPT, Mistral, DeepSeek, Qwen, and Baidu Qianfan. Google Translate, DeepL, and Yandex Translate ignore this setting."
+#: ait-multilingual-translate.php:10220
+msgid "Share Public Beta feedback, feature requests, and translation notes."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Custom translation instruction"
+#: ait-multilingual-translate.php:10222
+msgid "Feedback sent. Thank you for shaping AIT Multilingual Translate."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Example: Translate naturally for Georgian customers, keep product names unchanged, use friendly but professional tone."
+#: ait-multilingual-translate.php:10226
+msgid "Feedback / Feature Request"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Used only when Translation Mode is Custom Prompt. Maximum 500 characters."
+#: ait-multilingual-translate.php:10240
+#: ait-multilingual-translate.php:11389
+msgid "Type"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "AI Cost Optimization"
+#: ait-multilingual-translate.php:10242
+msgid "Bug"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Use cheap models by default, deduplicate strings before provider calls, reuse translation memory, and keep safety limits enabled while testing provider quota."
+#: ait-multilingual-translate.php:10243
+msgid "Feature request"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Translation quality mode"
+#: ait-multilingual-translate.php:10252
+#: ait-multilingual-translate.php:11390
+msgid "Message"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Cheap is recommended for Public Beta testing. Balanced and Premium are guidance modes for choosing provider models; custom model fields still remain under your control."
+#: ait-multilingual-translate.php:10257
+msgid "I agree to send this feedback and the displayed diagnostics to info@itdesign.biz."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Recommended default models"
+#: ait-multilingual-translate.php:10262
+msgid "Send feedback"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "OpenAI Cheap: gpt-4o-mini"
+#: ait-multilingual-translate.php:10276
+msgid "AI Translate - Support"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "OpenAI Premium: gpt-4o"
+#: ait-multilingual-translate.php:10277
+msgid "Support the free Public Beta and help prioritize the roadmap."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Gemini Cheap: Flash model"
+#: ait-multilingual-translate.php:10282
+msgid "Support AIT Multilingual Translate"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Gemini Premium: Pro model"
+#: ait-multilingual-translate.php:10288
+msgid "Need help?"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Grok Cheap: lightweight/mini model where available"
+#: ait-multilingual-translate.php:10293
+msgid "Plugin Website"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Claude Cheap: Haiku model where available"
+#: ait-multilingual-translate.php:10297
+msgid "Public Beta Notice"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Mistral Cheap: small/fast model"
+#: ait-multilingual-translate.php:10298
+msgid "This Public Beta includes temporary unrestricted access for testing and feedback purposes. Commercial licensing and additional editions may be introduced in future releases."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "DeepSeek Cheap: chat/standard model"
+#: ait-multilingual-translate.php:10301
+msgid "Support contact"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "The active Public Beta providers keep using the model field you set above. Planned provider model names are shown as release-planning guidance only."
+#: ait-multilingual-translate.php:10329
+msgid "AI Translate - Onboarding"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Temperature"
+#: ait-multilingual-translate.php:10330
+msgid "Set up languages, provider keys, scanning, queue translation, and frontend editing."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Default 0.1 keeps translations stable and predictable for AI providers."
+#: ait-multilingual-translate.php:10334
+msgid "Onboarding settings saved."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Quota control"
+#: ait-multilingual-translate.php:10346
+msgid "Welcome"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:10347
+msgid "AIT Multilingual Translate adds AI translation, WooCommerce support, frontend editing, SEO-friendly language URLs, and saved translation memory. This is a Public Beta, so make a backup before bulk translating production websites."
+msgstr ""
+
+#: ait-multilingual-translate.php:10351
+#: ait-multilingual-translate.php:11987
+#: includes/class-aitmt-settings.php:207
+msgid "Languages"
+msgstr ""
+
+#: ait-multilingual-translate.php:10353
+#: ait-multilingual-translate.php:12012
+msgid "Plugin Interface Language"
+msgstr ""
+
+#: ait-multilingual-translate.php:10360
+msgid "Changes only this plugin interface; website languages and translation targets stay unchanged."
+msgstr ""
+
+#: ait-multilingual-translate.php:10362
+#: ait-multilingual-translate.php:12037
+#: includes/class-aitmt-settings.php:212
+msgid "Source language"
+msgstr ""
+
+#: ait-multilingual-translate.php:10364
+#: ait-multilingual-translate.php:12041
+msgid "Auto: WordPress site language"
+msgstr ""
+
+#: ait-multilingual-translate.php:10371
+#: ait-multilingual-translate.php:12053
+msgid "Default frontend language"
+msgstr ""
+
+#: ait-multilingual-translate.php:10373
+#: ait-multilingual-translate.php:12057
+msgid "Same as source language"
+msgstr ""
+
+#: ait-multilingual-translate.php:10379
+msgid "The root URL displays this language. It can differ from the language of the original content."
+msgstr ""
+
+#: ait-multilingual-translate.php:10380
+#: ait-multilingual-translate.php:12072
+#: includes/class-aitmt-settings.php:229
+msgid "Search languages..."
+msgstr ""
+
+#: ait-multilingual-translate.php:10399
+msgid "Saved translations are reused. The provider is used only for queue items that still need translation."
+msgstr ""
+
+#: ait-multilingual-translate.php:10404
+msgid "API Keys"
+msgstr ""
+
+#: ait-multilingual-translate.php:10409
+#: includes/class-aitmt-scanner.php:1002
+msgid "Scanner Sources"
+msgstr ""
+
+#: ait-multilingual-translate.php:10410
+msgid "Select only published, visitor-facing sources that should create translation jobs. Technical content is off by default."
+msgstr ""
+
+#: ait-multilingual-translate.php:10425
+msgid "Cost Safety"
+msgstr ""
+
+#: ait-multilingual-translate.php:10426
+msgid "Plugin limits are checked before provider calls. Also configure hard budgets and quotas in the provider account."
+msgstr ""
+
+#: ait-multilingual-translate.php:10429
+#: ait-multilingual-translate.php:12231
 msgid "Daily character limit"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Local safety limit for the active provider. 0 means no plugin-side daily stop."
-msgstr ""
-
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:10430
+#: ait-multilingual-translate.php:12234
 msgid "Monthly character limit"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:10431
+#: ait-multilingual-translate.php:12237
+msgid "Requests per minute"
+msgstr ""
+
+#: ait-multilingual-translate.php:10432
+#: ait-multilingual-translate.php:12243
+msgid "Requests per day"
+msgstr ""
+
+#: ait-multilingual-translate.php:10437
+msgid "Enable background queue processing after setup"
+msgstr ""
+
+#: ait-multilingual-translate.php:10442
+#: ait-multilingual-translate.php:12398
+#: includes/class-aitmt-settings.php:391
+msgid "Frontend editor"
+msgstr ""
+
+#: ait-multilingual-translate.php:10446
+#: ait-multilingual-translate.php:12400
+msgid "Allow administrators to edit translations from the frontend"
+msgstr ""
+
+#: ait-multilingual-translate.php:10450
+msgid "Save setup"
+msgstr ""
+
+#: ait-multilingual-translate.php:10455
+msgid "Scan and Translate"
+msgstr ""
+
+#: ait-multilingual-translate.php:10459
+msgid "Scan"
+msgstr ""
+
+#: ait-multilingual-translate.php:10460
+msgid "Collect site strings into the saved translation queue."
+msgstr ""
+
+#: ait-multilingual-translate.php:10468
+#: ait-multilingual-translate.php:10892
+#: ait-multilingual-translate.php:12461
+msgid "Scan site strings"
+msgstr ""
+
+#: ait-multilingual-translate.php:10473
+msgid "Translate"
+msgstr ""
+
+#: ait-multilingual-translate.php:10474
+msgid "Start one translation queue batch. Repeat or enable background processing later in Advanced mode."
+msgstr ""
+
+#: ait-multilingual-translate.php:10482
+msgid "Start translation queue"
+msgstr ""
+
+#: ait-multilingual-translate.php:10489
+msgid "Finish setup"
+msgstr ""
+
+#: ait-multilingual-translate.php:10490
+msgid "Open dashboard"
+msgstr ""
+
+#: ait-multilingual-translate.php:10522
+msgid "Save visible translations"
+msgstr ""
+
+#: ait-multilingual-translate.php:10525
+msgid "First"
+msgstr ""
+
+#: ait-multilingual-translate.php:10526
+#: includes/class-aitmt-scanner.php:1130
+msgid "Previous"
+msgstr ""
+
+#: ait-multilingual-translate.php:10547
+#: includes/class-aitmt-scanner.php:1131
+msgid "Next"
+msgstr ""
+
+#: ait-multilingual-translate.php:10548
+msgid "Last"
+msgstr ""
+
+#: ait-multilingual-translate.php:10583
+msgid "AI Translate - Translations"
+msgstr ""
+
+#: ait-multilingual-translate.php:10584
+msgid "Edit each source string per target language. Empty fields can be filled manually or translated from the queue."
+msgstr ""
+
+#: ait-multilingual-translate.php:10588
+msgid "Translations Matrix"
+msgstr ""
+
+#: ait-multilingual-translate.php:10598
+msgid "Scan new strings"
+msgstr ""
+
+#: ait-multilingual-translate.php:10608
+msgid "Process queue"
+msgstr ""
+
+#: ait-multilingual-translate.php:10615
+msgid "Per page"
+msgstr ""
+
+#: ait-multilingual-translate.php:10628
+msgid "Search"
+msgstr ""
+
+#: ait-multilingual-translate.php:10629
+msgid "Source text or hash..."
+msgstr ""
+
+#: ait-multilingual-translate.php:10632
+#: ait-multilingual-translate.php:11222
+#: includes/class-aitmt-runtime-maintenance.php:444
+#: includes/class-aitmt-runtime-maintenance.php:506
+msgid "Status"
+msgstr ""
+
+#: ait-multilingual-translate.php:10634
+msgid "All strings"
+msgstr ""
+
+#: ait-multilingual-translate.php:10635
+msgid "Needs translation"
+msgstr ""
+
+#: ait-multilingual-translate.php:10636
+#: includes/class-aitmt-scanner.php:831
+msgid "Translated"
+msgstr ""
+
+#: ait-multilingual-translate.php:10639
+#: includes/class-aitmt-scanner.php:1074
+msgid "Filter"
+msgstr ""
+
+#: ait-multilingual-translate.php:10640
+msgid "Reset"
+msgstr ""
+
+#: ait-multilingual-translate.php:10644
+msgid "Last bulk save:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10650
+msgid "Export / Import"
+msgstr ""
+
+#: ait-multilingual-translate.php:10655
+#: ait-multilingual-translate.php:10672
+msgid "Export translations"
+msgstr ""
+
+#: ait-multilingual-translate.php:10657
+msgid "Export language"
+msgstr ""
+
+#: ait-multilingual-translate.php:10665
+#: ait-multilingual-translate.php:10687
+msgid "Format"
+msgstr ""
+
+#: ait-multilingual-translate.php:10677
+#: ait-multilingual-translate.php:10695
+msgid "Import translations"
+msgstr ""
+
+#: ait-multilingual-translate.php:10679
+msgid "Import language"
+msgstr ""
+
+#: ait-multilingual-translate.php:10696
+msgid "CSV columns: source_text and translated_text. PO/MO import uses msgid as the original string and msgstr as the saved translation."
+msgstr ""
+
+#: ait-multilingual-translate.php:10702
+msgid "Select target languages first."
+msgstr ""
+
+#: ait-multilingual-translate.php:10704
+msgid "No strings collected yet. Run the scanner or open translated pages once to collect frontend strings."
+msgstr ""
+
+#: ait-multilingual-translate.php:10717
+#: includes/class-aitmt-scanner.php:1099
+msgid "Original"
+msgstr ""
+
+#: ait-multilingual-translate.php:10740
+msgid "Status:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10794
+msgid "AI Translate - Scanner"
+msgstr ""
+
+#: ait-multilingual-translate.php:10795
+msgid "Collect site strings into the queue, then translate queued strings in controlled batches."
+msgstr ""
+
+#: ait-multilingual-translate.php:10799
+msgid "Scanner and Queue"
+msgstr ""
+
+#: ait-multilingual-translate.php:10810
+msgid "Next eligible run"
+msgstr ""
+
+#: ait-multilingual-translate.php:10815
+msgid "Advanced worker controls"
+msgstr ""
+
+#: ait-multilingual-translate.php:10816
+msgid "Start / Restart"
+msgstr ""
+
+#: ait-multilingual-translate.php:10817
+msgid "Stop worker"
+msgstr ""
+
+#: ait-multilingual-translate.php:10818
+msgid "Rebuild schedule"
+msgstr ""
+
+#: ait-multilingual-translate.php:10820
+msgid "Clear stale lock"
+msgstr ""
+
+#: ait-multilingual-translate.php:10826
+msgid "Review translation budget"
+msgstr ""
+
+#: ait-multilingual-translate.php:10828
+msgid "Queue lock:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10829
+msgid "inactive"
+msgstr ""
+
+#: ait-multilingual-translate.php:10832
+msgid "Translate All estimate:"
+msgstr ""
+
+#. translators: 1: queue rows, 2: unique texts, 3: language jobs, 4: characters.
+#: ait-multilingual-translate.php:10834
+#, php-format
+msgid "%1$d queued rows, %2$d unique texts, %3$d language jobs, %4$d estimated characters."
+msgstr ""
+
+#. translators: %s: US dollar estimate before any billing credits.
+#: ait-multilingual-translate.php:10837
+#, php-format
+msgid "Estimated Google cost before credits: $%s. This is not a charge."
+msgstr ""
+
+#: ait-multilingual-translate.php:10845
+msgid "This queue exceeds the remaining daily character budget."
+msgstr ""
+
+#: ait-multilingual-translate.php:10846
+msgid "This queue exceeds the remaining monthly character budget."
+msgstr ""
+
+#: ait-multilingual-translate.php:10849
+msgid "Blocked before provider:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10864
+msgid "Billable by language:"
+msgstr ""
+
+#. translators: 1: estimated characters, 2: target-language jobs.
+#: ait-multilingual-translate.php:10878
+#, php-format
+msgid "I understand this may send about %1$d billable characters across %2$d target-language jobs to the active provider."
+msgstr ""
+
+#: ait-multilingual-translate.php:10880
+msgid "Translate All"
+msgstr ""
+
+#: ait-multilingual-translate.php:10883
+msgid "Translate All blocked"
+msgstr ""
+
+#: ait-multilingual-translate.php:10888
+msgid "Automation and queue diagnostics"
+msgstr ""
+
+#: ait-multilingual-translate.php:10897
+#: ait-multilingual-translate.php:12515
+msgid "Process translation queue"
+msgstr ""
+
+#: ait-multilingual-translate.php:10900
+msgid "Auto scan on save:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10902
+msgid "Background processing:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10904
+msgid "Page-load collection:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10906
+msgid "Translation Mode:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10908
+msgid "Quality:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10913
+msgid "Page-load collection is enabled. It can add new queue rows while admins or visitors browse pages. Keep it disabled on production unless you intentionally collect missing strings from page views."
+msgstr ""
+
+#: ait-multilingual-translate.php:10920
+msgid "Recurring background queue"
+msgstr ""
+
+#: ait-multilingual-translate.php:10920
+msgid "Enable recurring WP-Cron processing"
+msgstr ""
+
+#: ait-multilingual-translate.php:10921
+msgid "Interval"
+msgstr ""
+
+#: ait-multilingual-translate.php:10926
+msgid "Batches per event"
+msgstr ""
+
+#: ait-multilingual-translate.php:10927
+msgid "Runtime per event (seconds)"
+msgstr ""
+
+#: ait-multilingual-translate.php:10928
+msgid "Rows per provider batch"
+msgstr ""
+
+#: ait-multilingual-translate.php:10928
+msgid "Use 3-5 for free/test quotas. Increase only after confirming provider limits."
+msgstr ""
+
+#: ait-multilingual-translate.php:10930
+msgid "Save background settings"
+msgstr ""
+
+#: ait-multilingual-translate.php:10934
+msgid "Cost optimization:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10948
+msgid "Queue source report:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10962
+msgid "Queue debug report"
+msgstr ""
+
+#: ait-multilingual-translate.php:10964
+msgid "Duplicate hash groups:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10966
+msgid "duplicate rows:"
+msgstr ""
+
+#: ait-multilingual-translate.php:10970
+msgid "Top skipped reasons"
+msgstr ""
+
+#: ait-multilingual-translate.php:10972
+#: ait-multilingual-translate.php:11067
+msgid "Reason"
+msgstr ""
+
+#: ait-multilingual-translate.php:10972
+msgid "Skipped strings"
+msgstr ""
+
+#: ait-multilingual-translate.php:10972
+#: ait-multilingual-translate.php:10989
+#: ait-multilingual-translate.php:11004
+#: ait-multilingual-translate.php:11019
+#: ait-multilingual-translate.php:11034
+#: ait-multilingual-translate.php:11220
+#: includes/class-aitmt-scanner.php:1100
+msgid "Characters"
+msgstr ""
+
+#: ait-multilingual-translate.php:10982
+msgid "No rejected technical strings recorded yet."
+msgstr ""
+
+#: ait-multilingual-translate.php:10987
+msgid "Top source types"
+msgstr ""
+
+#: ait-multilingual-translate.php:10989
+#: ait-multilingual-translate.php:11049
+#: ait-multilingual-translate.php:11067
+#: ait-multilingual-translate.php:11196
+#: includes/class-aitmt-runtime-maintenance.php:443
+#: includes/class-aitmt-runtime-maintenance.php:502
+msgid "Source type"
+msgstr ""
+
+#: ait-multilingual-translate.php:10989
+#: ait-multilingual-translate.php:11004
+#: ait-multilingual-translate.php:11019
+#: ait-multilingual-translate.php:11034
+#: includes/class-aitmt-runtime-maintenance.php:582
+msgid "Rows"
+msgstr ""
+
+#: ait-multilingual-translate.php:10989
+#: ait-multilingual-translate.php:11004
+#: ait-multilingual-translate.php:11019
+#: ait-multilingual-translate.php:11034
+msgid "Unique sources"
+msgstr ""
+
+#: ait-multilingual-translate.php:11002
+msgid "Rows by target language"
+msgstr ""
+
+#: ait-multilingual-translate.php:11004
+#: ait-multilingual-translate.php:11049
+msgid "Language"
+msgstr ""
+
+#: ait-multilingual-translate.php:11017
+msgid "Top object IDs"
+msgstr ""
+
+#: ait-multilingual-translate.php:11019
+msgid "Object ID"
+msgstr ""
+
+#: ait-multilingual-translate.php:11032
+msgid "Top field keys"
+msgstr ""
+
+#: ait-multilingual-translate.php:11034
+msgid "Field key"
+msgstr ""
+
+#: ait-multilingual-translate.php:11047
+msgid "Top 50 longest queued strings"
+msgstr ""
+
+#: ait-multilingual-translate.php:11049
+#: ait-multilingual-translate.php:11067
+msgid "Chars"
+msgstr ""
+
+#: ait-multilingual-translate.php:11049
+#: ait-multilingual-translate.php:11067
+#: includes/class-aitmt-runtime-maintenance.php:503
+#: includes/class-aitmt-scanner.php:1048
+#: includes/class-aitmt-scanner.php:1097
+msgid "Object"
+msgstr ""
+
+#: ait-multilingual-translate.php:11049
+#: ait-multilingual-translate.php:11067
+#: includes/class-aitmt-runtime-maintenance.php:504
+msgid "Field"
+msgstr ""
+
+#: ait-multilingual-translate.php:11049
+#: ait-multilingual-translate.php:11067
+msgid "Sample"
+msgstr ""
+
+#: ait-multilingual-translate.php:11049
+msgid "Hash"
+msgstr ""
+
+#: ait-multilingual-translate.php:11065
+msgid "Top 50 rejected technical strings"
+msgstr ""
+
+#: ait-multilingual-translate.php:11067
+#: ait-multilingual-translate.php:11216
+#: ait-multilingual-translate.php:11388
+msgid "Time"
+msgstr ""
+
+#: ait-multilingual-translate.php:11081
+msgid "No rejected technical string samples recorded yet."
+msgstr ""
+
+#: ait-multilingual-translate.php:11089
+#: ait-multilingual-translate.php:12439
+msgid "Last scan:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11096
+#: ait-multilingual-translate.php:12488
+msgid "Last automatic scan:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11103
+#: ait-multilingual-translate.php:12495
+msgid "Last queue run:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11106
+#: ait-multilingual-translate.php:12498
+msgid "Routes:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11113
+#: ait-multilingual-translate.php:12507
+msgid "Last background run:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11119
+msgid "Cleanup and removal"
+msgstr ""
+
+#: ait-multilingual-translate.php:11128
+msgid "Clear unknown queue items"
+msgstr ""
+
+#: ait-multilingual-translate.php:11139
+msgid "Clear technical queue items"
+msgstr ""
+
+#: ait-multilingual-translate.php:11150
+msgid "Clear page-load queue items"
+msgstr ""
+
+#: ait-multilingual-translate.php:11156
+#: ait-multilingual-translate.php:12520
+msgid "Clear queued strings"
+msgstr ""
+
+#: ait-multilingual-translate.php:11159
+msgid "Translate All uses the active provider and can consume API quota quickly. It runs in safe batches and may stop if provider quota, cooldown, or server time limits are reached."
+msgstr ""
+
+#: ait-multilingual-translate.php:11178
+msgid "AI Translate - Usage"
+msgstr ""
+
+#: ait-multilingual-translate.php:11179
+msgid "Review provider request usage, character counts, queue sources and blocked requests."
+msgstr ""
+
+#: ait-multilingual-translate.php:11183
+msgid "Provider Usage"
+msgstr ""
+
+#: ait-multilingual-translate.php:11184
+msgid "Character totals below cover dispatched requests for the active provider in the retained 500-entry log, including rejected responses. Local blocks are excluded. The quota ledger is not limited to this log."
+msgstr ""
+
+#: ait-multilingual-translate.php:11186
+msgid "Today"
+msgstr ""
+
+#: ait-multilingual-translate.php:11186
+#: ait-multilingual-translate.php:11187
+msgid "characters"
+msgstr ""
+
+#: ait-multilingual-translate.php:11187
+msgid "This month"
+msgstr ""
+
+#: ait-multilingual-translate.php:11188
+msgid "Successful"
+msgstr ""
+
+#: ait-multilingual-translate.php:11188
+#: ait-multilingual-translate.php:11190
+msgid "requests"
+msgstr ""
+
+#: ait-multilingual-translate.php:11189
+msgid "before API or by provider"
+msgstr ""
+
+#: ait-multilingual-translate.php:11190
+msgid "Errors"
+msgstr ""
+
+#: ait-multilingual-translate.php:11194
+msgid "Queue Sources"
+msgstr ""
+
+#: ait-multilingual-translate.php:11196
+#: includes/class-aitmt-scanner.php:871
+msgid "Queued"
+msgstr ""
+
+#: ait-multilingual-translate.php:11196
+#: includes/class-aitmt-scanner.php:872
+msgid "Processing"
+msgstr ""
+
+#: ait-multilingual-translate.php:11196
+msgid "Queued chars"
+msgstr ""
+
+#: ait-multilingual-translate.php:11196
+msgid "Total chars"
+msgstr ""
+
+#: ait-multilingual-translate.php:11212
+msgid "Recent Provider Requests"
+msgstr ""
+
+#: ait-multilingual-translate.php:11218
+msgid "Source"
+msgstr ""
+
+#: ait-multilingual-translate.php:11219
+msgid "Target"
+msgstr ""
+
+#: ait-multilingual-translate.php:11221
+msgid "Batch"
+msgstr ""
+
+#: ait-multilingual-translate.php:11223
+msgid "Error"
+msgstr ""
+
+#: ait-multilingual-translate.php:11240
+msgid "No provider requests logged yet."
+msgstr ""
+
+#: ait-multilingual-translate.php:11268
+msgid "AI Translate - Debugger"
+msgstr ""
+
+#: ait-multilingual-translate.php:11269
+msgid "Check provider access, current route, translation table, and the latest API error."
+msgstr ""
+
+#: ait-multilingual-translate.php:11281
+msgid "Public HTML scan (last completed preview)"
+msgstr ""
+
+#: ait-multilingual-translate.php:11281
+msgid "No verification failures recorded"
+msgstr ""
+
+#: ait-multilingual-translate.php:11281
+msgid "Repeat preview for diagnostics"
+msgstr ""
+
+#: ait-multilingual-translate.php:11340
+msgid "Write extended debug log to a separate file"
+msgstr ""
+
+#: ait-multilingual-translate.php:11342
+msgid "Save debug settings"
+msgstr ""
+
+#: ait-multilingual-translate.php:11343
+msgid "Use this only while testing. The file stores route/API events as JSON lines and is cleared by Clear debug log."
+msgstr ""
+
+#: ait-multilingual-translate.php:11348
+msgid "Last frontend route:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11371
+#: ait-multilingual-translate.php:12580
+msgid "Last provider test:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11374
+#: ait-multilingual-translate.php:12586
+msgid "HTTP status:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11377
+#: ait-multilingual-translate.php:12500
+#: ait-multilingual-translate.php:12592
+msgid "Route:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11384
+msgid "Debug log"
+msgstr ""
+
+#: ait-multilingual-translate.php:11384
+msgid "Latest 20 events"
+msgstr ""
+
+#: ait-multilingual-translate.php:11391
+msgid "Context"
+msgstr ""
+
+#: ait-multilingual-translate.php:11417
+#: ait-multilingual-translate.php:12604
+msgid "Test provider translation"
+msgstr ""
+
+#: ait-multilingual-translate.php:11422
+#: ait-multilingual-translate.php:12609
+msgid "Download log file"
+msgstr ""
+
+#: ait-multilingual-translate.php:11427
+#: ait-multilingual-translate.php:12614
+msgid "Clear debug log"
+msgstr ""
+
+#: ait-multilingual-translate.php:11432
+#: ait-multilingual-translate.php:12619
+msgid "Clear provider cooldown"
+msgstr ""
+
+#: ait-multilingual-translate.php:11516
+msgid "Debug log file was not found."
+msgstr ""
+
+#: ait-multilingual-translate.php:11585
+msgid "Translate All was not started because the cost confirmation checkbox was not selected."
+msgstr ""
+
+#: ait-multilingual-translate.php:11587
+msgid "Translate All is blocked until unknown and technical queue rows are reviewed or cleared."
+msgstr ""
+
+#: ait-multilingual-translate.php:11667
+msgid "Unknown queue items were not cleared because the confirmation checkbox was not selected."
+msgstr ""
+
+#: ait-multilingual-translate.php:11703
+msgid "Technical queue items were not cleared because the confirmation checkbox was not selected."
+msgstr ""
+
+#: ait-multilingual-translate.php:11743
+msgid "Page-load queue items were not cleared because the confirmation checkbox was not selected."
+msgstr ""
+
+#: ait-multilingual-translate.php:11948
+msgid "Settings saved."
+msgstr ""
+
+#: ait-multilingual-translate.php:11954
+msgid "Safe API defaults were applied. Background processing, page-load translation, and auto scan on save are off; small batches and conservative character limits are enabled."
+msgstr ""
+
+#: ait-multilingual-translate.php:11960
+msgid "API spending protection needs attention."
+msgstr ""
+
+#: ait-multilingual-translate.php:11961
+msgid "Before translating a large site, configure provider-side budgets/quotas and plugin-side character limits. Translation Memory and duplicate detection reduce usage, but external providers may still charge by characters or tokens."
+msgstr ""
+
+#: ait-multilingual-translate.php:11970
+msgid "Apply safe API defaults"
+msgstr ""
+
+#: ait-multilingual-translate.php:11977
+msgid "AIT Multilingual Translate is using the single-file queued translation engine. Pages use saved translations first; new strings are collected into the queue for batch translation."
+msgstr ""
+
+#: ait-multilingual-translate.php:11982
+msgid "Last translation error:"
+msgstr ""
+
+#: ait-multilingual-translate.php:11986
+msgid "Settings sections"
+msgstr ""
+
+#: ait-multilingual-translate.php:11988
+msgid "Translation Provider"
+msgstr ""
+
+#: ait-multilingual-translate.php:11989
+#: ait-multilingual-translate.php:12170
+msgid "Budget & Automation"
+msgstr ""
+
+#: ait-multilingual-translate.php:11991
+#: ait-multilingual-translate.php:12006
+msgid "Advanced"
+msgstr ""
+
+#: ait-multilingual-translate.php:11999
+msgid "General"
+msgstr ""
+
+#: ait-multilingual-translate.php:12002
+msgid "Interface mode"
+msgstr ""
+
+#: ait-multilingual-translate.php:12005
+msgid "Basic"
+msgstr ""
+
+#: ait-multilingual-translate.php:12008
+msgid "Basic mode shows the setup needed for everyday translation. Advanced mode reveals queue diagnostics, provider internals, scanner details, routes, and logs."
+msgstr ""
+
+#: ait-multilingual-translate.php:12019
+msgid "This changes only the AIT Multilingual Translate interface. It does not change the WordPress site language, website source language, default frontend language, or translation targets."
+msgstr ""
+
+#: ait-multilingual-translate.php:12023
+msgid "Build status"
+msgstr ""
+
+#: ait-multilingual-translate.php:12025
+msgid "Public Beta preparation build."
+msgstr ""
+
+#: ait-multilingual-translate.php:12026
+msgid "Feature flag helpers are prepared for future package variants. All current beta features remain enabled."
+msgstr ""
+
+#: ait-multilingual-translate.php:12033
+msgid "Languages & Locales"
+msgstr ""
+
+#: ait-multilingual-translate.php:12048
+msgid "This is the language your original site content is written in. Auto uses the WordPress site language."
+msgstr ""
+
+#: ait-multilingual-translate.php:12064
+msgid "The root URL displays this language without a prefix when default-language hiding is enabled. The original content language remains unchanged."
+msgstr ""
+
+#: ait-multilingual-translate.php:12069
+#: includes/class-aitmt-settings.php:227
+msgid "Target languages"
+msgstr ""
+
+#: ait-multilingual-translate.php:12082
+msgid "Select only the languages you want visitors to use. Every selected target language creates its own saved translation rows."
+msgstr ""
+
+#: ait-multilingual-translate.php:12089
+msgid "Translation Providers"
+msgstr ""
+
+#: ait-multilingual-translate.php:12099
+msgid "The provider used for new queue translations. Already saved manual/published translations are reused and are not sent again."
+msgstr ""
+
+#: ait-multilingual-translate.php:12101
+msgid "Translation Memory first: existing manual, imported, draft, and published translations are reused before any provider call. Duplicate strings are skipped before API requests."
+msgstr ""
+
+#: ait-multilingual-translate.php:12103
+msgid "Compare providers and pricing"
+msgstr ""
+
+#: ait-multilingual-translate.php:12103
+msgid "Provider capabilities"
+msgstr ""
+
+#: ait-multilingual-translate.php:12109
+msgid "Active"
+msgstr ""
+
+#: ait-multilingual-translate.php:12109
+msgid "Planned"
+msgstr ""
+
+#: ait-multilingual-translate.php:12116
+msgid "Free quota available"
+msgstr ""
+
+#: ait-multilingual-translate.php:12131
+msgid "Each card represents an active provider adapter. Open the matching settings panel below to configure and test it before saving."
+msgstr ""
+
+#: ait-multilingual-translate.php:12135
+msgid "Provider settings"
+msgstr ""
+
+#: ait-multilingual-translate.php:12140
+msgid "Translation Style / Tone of Voice"
+msgstr ""
+
+#: ait-multilingual-translate.php:12141
+msgid "Set the global translation style for prompt-based AI providers. Per content type modes for pages, posts, WooCommerce products, SEO meta, buttons, and short strings are planned for a future version."
+msgstr ""
+
+#: ait-multilingual-translate.php:12146
+msgid "Global Translation Mode"
+msgstr ""
+
+#: ait-multilingual-translate.php:12154
+msgid "Tone of Voice affects AI-based translations only. Use Neutral mode for accurate translation, SEO mode for search-oriented content, and eCommerce mode for product pages."
+msgstr ""
+
+#: ait-multilingual-translate.php:12155
+msgid "Tone of Voice is applied to prompt-based AI providers: OpenAI, Gemini, Grok/xAI, Claude, YandexGPT, Mistral, DeepSeek, Qwen, and Baidu Qianfan. Google Translate, DeepL, and Yandex Translate ignore this setting."
+msgstr ""
+
+#: ait-multilingual-translate.php:12160
+msgid "Custom translation instruction"
+msgstr ""
+
+#: ait-multilingual-translate.php:12163
+msgid "Example: Translate naturally for Georgian customers, keep product names unchanged, use friendly but professional tone."
+msgstr ""
+
+#: ait-multilingual-translate.php:12164
+msgid "Used only when Translation Mode is Custom Prompt. Maximum 500 characters."
+msgstr ""
+
+#: ait-multilingual-translate.php:12174
+msgid "AI Cost Optimization"
+msgstr ""
+
+#: ait-multilingual-translate.php:12175
+msgid "Use cheap models by default, deduplicate strings before provider calls, reuse translation memory, and keep safety limits enabled while testing provider quota."
+msgstr ""
+
+#: ait-multilingual-translate.php:12177
+msgid "Safety presets"
+msgstr ""
+
+#: ait-multilingual-translate.php:12178
+msgid "Choose a profile only when you want it to replace the related local limits and worker settings. Provider-side billing limits remain required."
+msgstr ""
+
+#: ait-multilingual-translate.php:12179
+msgid "Apply Safe Free Mode"
+msgstr ""
+
+#: ait-multilingual-translate.php:12181
+msgid "Apply Google Free Tier Safe budget"
+msgstr ""
+
+#: ait-multilingual-translate.php:12182
+msgid "Google credits can be shared across sites and projects. Local limits cannot guarantee zero charges."
+msgstr ""
+
+#: ait-multilingual-translate.php:12184
+msgid "Apply Recommended"
+msgstr ""
+
+#: ait-multilingual-translate.php:12185
+msgid "Fast Bulk can consume substantial paid API quota. Continue only after setting provider billing limits."
+msgstr ""
+
+#: ait-multilingual-translate.php:12185
+msgid "Apply Fast Bulk Translation"
+msgstr ""
+
+#: ait-multilingual-translate.php:12192
+msgid "Translation quality mode"
+msgstr ""
+
+#: ait-multilingual-translate.php:12200
+msgid "Cheap is recommended for Public Beta testing. Balanced and Premium are guidance modes for choosing provider models; custom model fields still remain under your control."
+msgstr ""
+
+#: ait-multilingual-translate.php:12204
+msgid "Recommended default models"
+msgstr ""
+
+#: ait-multilingual-translate.php:12207
+msgid "OpenAI Cheap: gpt-4o-mini"
+msgstr ""
+
+#: ait-multilingual-translate.php:12208
+msgid "OpenAI Premium: gpt-4o"
+msgstr ""
+
+#: ait-multilingual-translate.php:12209
+msgid "Gemini Cheap: Flash model"
+msgstr ""
+
+#: ait-multilingual-translate.php:12210
+msgid "Gemini Premium: Pro model"
+msgstr ""
+
+#: ait-multilingual-translate.php:12211
+msgid "Grok Cheap: lightweight/mini model where available"
+msgstr ""
+
+#: ait-multilingual-translate.php:12212
+msgid "Claude Cheap: Haiku model where available"
+msgstr ""
+
+#: ait-multilingual-translate.php:12213
+msgid "Mistral Cheap: small/fast model"
+msgstr ""
+
+#: ait-multilingual-translate.php:12214
+msgid "DeepSeek Cheap: chat/standard model"
+msgstr ""
+
+#: ait-multilingual-translate.php:12216
+msgid "The active Public Beta providers keep using the model field you set above. Planned provider model names are shown as release-planning guidance only."
+msgstr ""
+
+#: ait-multilingual-translate.php:12221
+msgid "Temperature"
+msgstr ""
+
+#: ait-multilingual-translate.php:12225
+msgid "Default 0.1 keeps translations stable and predictable for AI providers."
+msgstr ""
+
+#: ait-multilingual-translate.php:12229
+msgid "Quota control"
+msgstr ""
+
+#: ait-multilingual-translate.php:12233
+msgid "Local safety limit for the active provider. 0 means no plugin-side daily stop."
+msgstr ""
+
+#: ait-multilingual-translate.php:12236
 msgid "Local safety limit for the active provider. Provider billing limits still need to be configured in OpenAI/Google/DeepL/xAI accounts."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12239
+msgid "Local request-rate ceiling checked before contacting the provider. Recommended: 5 for free/test plans."
+msgstr ""
+
+#: ait-multilingual-translate.php:12240
+msgid "Estimated tokens per minute"
+msgstr ""
+
+#: ait-multilingual-translate.php:12242
+msgid "Conservative local estimate based on source characters. Provider token accounting remains authoritative."
+msgstr ""
+
+#: ait-multilingual-translate.php:12245
+msgid "Optional local daily request ceiling. 0 disables only this local check."
+msgstr ""
+
+#: ait-multilingual-translate.php:12246
 msgid "Max characters per request"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12248
 msgid "0 means no plugin-side per-request character stop. Set a limit to avoid accidentally sending very large batches."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12249
 msgid "Estimated cost limit per request"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12251
 msgid "0 means no estimated-cost stop. Estimates are approximate and provider billing remains authoritative."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12252
+msgid "Queue lock TTL"
+msgstr ""
+
+#: ait-multilingual-translate.php:12254
+msgid "Prevents cron, Translate All and manual queue processing from running at the same time. Expired locks are released automatically."
+msgstr ""
+
+#: ait-multilingual-translate.php:12255
+msgid "Processing TTL"
+msgstr ""
+
+#: ait-multilingual-translate.php:12257
+msgid "If a processing row is abandoned for longer than this, it can be returned to the queue or marked failed depending on retry count."
+msgstr ""
+
+#: ait-multilingual-translate.php:12258
+msgid "Retry limit"
+msgstr ""
+
+#: ait-multilingual-translate.php:12260
+msgid "Failed rows stop retrying after this many attempts and are marked as failed."
+msgstr ""
+
+#: ait-multilingual-translate.php:12264
+#: includes/class-aitmt-settings.php:281
+msgid "Translation behavior"
+msgstr ""
+
+#: ait-multilingual-translate.php:12266
 msgid "Enable frontend translation output"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12267
 msgid "Collect missing strings into the translation queue"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12268
 msgid "Automatically scan saved/updated content for new strings"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12269
 msgid "Automatically process the translation queue in the background"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12270
 msgid "Translate missing strings during page load (slower, use only for testing)"
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Recommended production mode: frontend output on, queue missing strings on, scan on save on, page-load translation off. Turn background processing on only when your API quota/billing is ready."
+#: ait-multilingual-translate.php:12271
+#: includes/class-aitmt-settings.php:290
+msgid "Save new AI translations as drafts"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12272
+#: includes/class-aitmt-settings.php:295
+msgid "Translate alt, title, placeholder, aria-label, and SEO meta attributes"
+msgstr ""
+
+#: ait-multilingual-translate.php:12273
+msgid "Recommended production mode: frontend output on, queue missing strings on, scan on save off during imports, page-load translation off. Turn background processing on only when your API quota/billing is ready."
+msgstr ""
+
+#: ait-multilingual-translate.php:12275
+msgid "Warning: draft mode plus page-load translation can create many draft rows while visitors browse. Use queue processing instead for production sites."
+msgstr ""
+
+#: ait-multilingual-translate.php:12280
+msgid "Runtime translation cache"
+msgstr ""
+
+#: ait-multilingual-translate.php:12282
+msgid "Allow direct provider translation during a public page request"
+msgstr ""
+
+#: ait-multilingual-translate.php:12283
+msgid "Allow page-load strings and translations to be stored in the database"
+msgstr ""
+
+#: ait-multilingual-translate.php:12284
+msgid "Automatically remove a small daily batch of expired page-load cache rows"
+msgstr ""
+
+#: ait-multilingual-translate.php:12285
+msgid "Render existing saved translations on cart, checkout, and account pages"
+msgstr ""
+
+#: ait-multilingual-translate.php:12286
+msgid "This option never collects, stores, or sends private WooCommerce page text to a provider. It only permits rendering translations that already exist."
+msgstr ""
+
+#: ait-multilingual-translate.php:12287
+msgid "All three options are disabled by default. Normal scanner, queue, translation matrix, menu, widget, and saved translation output continue to work without runtime database storage."
+msgstr ""
+
+#: ait-multilingual-translate.php:12289
+msgid "Runtime cache TTL (days)"
+msgstr ""
+
+#: ait-multilingual-translate.php:12291
+msgid "Maximum page-load rows per target language"
+msgstr ""
+
+#: ait-multilingual-translate.php:12293
+msgid "Minimum runtime text length"
+msgstr ""
+
+#: ait-multilingual-translate.php:12295
+msgid "Maximum runtime text length"
+msgstr ""
+
+#: ait-multilingual-translate.php:12299
+msgid "Excluded URL paths (one per line)"
+msgstr ""
+
+#: ait-multilingual-translate.php:12301
+msgid "Excluded selectors (class, ID, tag, or [attribute])"
+msgstr ""
+
+#: ait-multilingual-translate.php:12303
+msgid "Excluded source types (comma or line separated)"
+msgstr ""
+
+#: ait-multilingual-translate.php:12306
+msgid "Runtime requests use per-string locks, a page-content signature, translation memory, and a separate usage table. Cart, checkout, account, AJAX, REST, previews, filters, hidden nodes, scripts, styles, and technical values are excluded."
+msgstr ""
+
+#: ait-multilingual-translate.php:12307
+msgid "Review or clear runtime cache safely"
+msgstr ""
+
+#: ait-multilingual-translate.php:12316
 msgid "How many strings are sent in one API request. Use 3-5 for free/test keys, 10-25 for normal paid keys, higher only when quota is confirmed."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12323
+#: includes/class-aitmt-settings.php:312
+msgid "URLs and SEO"
+msgstr ""
+
+#: ait-multilingual-translate.php:12326
 msgid "URL mode"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12330
 msgid "Directory URLs: /ka/about/"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12335
 msgid "Query URLs: /about/?lang=ka"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12337
 msgid "Directory URLs are better for SEO, but require WordPress permalinks and rewrite rules. Query URLs are simpler and useful while testing."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12339
+#: includes/class-aitmt-settings.php:334
+msgid "Keep the source language without a language prefix"
+msgstr ""
+
+#: ait-multilingual-translate.php:12340
 msgid "When enabled, the original language stays on normal URLs while only translated languages use a language code."
 msgstr ""
 
-#: ait-multilingual-translate.php
-msgid "Shortcodes:"
+#: ait-multilingual-translate.php:12349
+msgid "Shortcode:"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12360
 msgid "Dropdown is compact for headers. List is useful in footers, sidebars, and menu-like layouts."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12364
+#: includes/class-aitmt-settings.php:355
+msgid "Display parts"
+msgstr ""
+
+#: ait-multilingual-translate.php:12366
+#: includes/class-aitmt-settings.php:359
+msgid "Flags"
+msgstr ""
+
+#: ait-multilingual-translate.php:12367
+#: includes/class-aitmt-settings.php:364
+msgid "Language names"
+msgstr ""
+
+#: ait-multilingual-translate.php:12368
+#: includes/class-aitmt-settings.php:369
+msgid "Language codes"
+msgstr ""
+
+#: ait-multilingual-translate.php:12369
 msgid "Choose what visitors see inside the selector, for example Georgian, KA, or both."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12373
+#: includes/class-aitmt-settings.php:374
+msgid "Automatic placement"
+msgstr ""
+
+#: ait-multilingual-translate.php:12375
 msgid "Try to show in header"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12376
+#: includes/class-aitmt-settings.php:383
+msgid "Show in footer"
+msgstr ""
+
+#: ait-multilingual-translate.php:12377
 msgid "Automatic placement is optional. You can also place the selector with a shortcode, widget, or theme/menu area."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12382
 msgid "Selector custom CSS"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12386
 msgid "Optional CSS loaded on the frontend only for styling the language selector."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12388
 msgid "Useful classes:"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12401
 msgid "When enabled, logged-in administrators see the AI Translate button in the admin bar on translated pages and can save manual corrections."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12419
 msgid "Buy Me a Coffee URL"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12423
 msgid "PayPal donation URL"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12430
+#: includes/class-aitmt-settings.php:403
+msgid "Save settings"
+msgstr ""
+
+#: ait-multilingual-translate.php:12434
 msgid "String Scanner"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12435
 msgid "Scan posts, pages, products, menus, widgets, taxonomy terms, SEO meta, and public custom fields. New strings are added to the queue once and are translated from there."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12442
 msgid "Targets:"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12449
 msgid "Queued strings"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12453
 msgid "Saved translations"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12466
 msgid "Translation Queue"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12467
 msgid "Frontend pages now use saved translations only. New strings are collected here and translated in batches, so visitors do not wait for the AI provider."
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12583
 msgid "Provider:"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12589
 msgid "Sample:"
 msgstr ""
 
-#: ait-multilingual-translate.php
+#: ait-multilingual-translate.php:12595
 msgid "Duration:"
+msgstr ""
+
+#: includes/class-aitmt-dispatch-budget.php:41
+msgid "Cannot record the request. No HTTP call was made."
+msgstr ""
+
+#. translators: %s: name of the configured provider quota.
+#: includes/class-aitmt-dispatch-budget.php:101
+#, php-format
+msgid "Translation paused at the configured limit (%s)."
+msgstr ""
+
+#: includes/class-aitmt-dispatch-budget.php:117
+msgid "Could not reserve translation budget. Retry later."
+msgstr ""
+
+#: includes/class-aitmt-frontend-editor.php:117
+msgid "Translated via OpenAI"
+msgstr ""
+
+#: includes/class-aitmt-interface-language.php:25
+msgid "Use WordPress language"
+msgstr ""
+
+#: includes/class-aitmt-interface-language.php:26
+msgid "English"
+msgstr ""
+
+#: includes/class-aitmt-interface-language.php:27
+msgid "Russian"
+msgstr ""
+
+#: includes/class-aitmt-interface-language.php:28
+msgid "Georgian"
+msgstr ""
+
+#: includes/class-aitmt-live.php:7
+msgid "Progress unavailable. Retry refresh; no translation is started."
+msgstr ""
+
+#: includes/class-aitmt-live.php:7
+msgid "Working on this scan step…"
+msgstr ""
+
+#: includes/class-aitmt-live.php:27
+msgid "Live translation progress"
+msgstr ""
+
+#: includes/class-aitmt-live.php:27
+msgid "Queue progress"
+msgstr ""
+
+#. translators: 1: handled, 2: translated, 3: cached, 4: skipped, 5: review, 6: failed, 7: remaining jobs.
+#: includes/class-aitmt-live.php:29
+#, php-format
+msgid "Handled: %1$d; translated: %2$d; cached: %3$d; skipped: %4$d; needs review: %5$d; failed: %6$d; remaining: %7$d."
+msgstr ""
+
+#. translators: 1: active languages, 2: last batch time, 3: current local time.
+#: includes/class-aitmt-live.php:31
+#, php-format
+msgid "Processing language: %1$s. Last batch: %2$s. Status checked: %3$s."
+msgstr ""
+
+#: includes/class-aitmt-live.php:33
+msgid "A scheduled worker may continue after the limit clears."
+msgstr ""
+
+#: includes/class-aitmt-live.php:33
+msgid "If stopped, review settings and explicitly start or resume on Scanner."
+msgstr ""
+
+#. translators: 1: period, 2: limit, 3: reserved, 4: logged, 5: remaining characters, 6: next reset.
+#: includes/class-aitmt-live.php:38
+#, php-format
+msgid "%1$s: limit %2$s; reserved including dispatches %3$d; dispatched in retained log %4$d; remaining %5$s. Reset %6$s UTC."
+msgstr ""
+
+#. translators: 1: period, 2: limit, 3: reserved, 4: logged, 5: remaining characters, 6: next reset.
+#: includes/class-aitmt-live.php:38
+msgid "Month"
+msgstr ""
+
+#. translators: 1: period, 2: limit, 3: reserved, 4: logged, 5: remaining characters, 6: next reset.
+#: includes/class-aitmt-live.php:38
+msgid "Day"
+msgstr ""
+
+#. translators: 1: period, 2: limit, 3: reserved, 4: logged, 5: remaining characters, 6: next reset.
+#: includes/class-aitmt-live.php:38
+msgid "Not set"
+msgstr ""
+
+#. translators: %d: source characters submitted to the HTTP client.
+#: includes/class-aitmt-live.php:40
+#, php-format
+msgid "Google HTTP handoff characters for this period since upgrading: %d. Includes unsuccessful responses; not a billing receipt."
+msgstr ""
+
+#. translators: %d: pending source character count.
+#: includes/class-aitmt-live.php:43
+#, php-format
+msgid "Remaining queued source characters before filtering: %d."
+msgstr ""
+
+#. translators: %s: estimated amount in US dollars.
+#: includes/class-aitmt-live.php:45
+#, php-format
+msgid "Gross estimate before credits: US$%s. Your provider determines the actual charge."
+msgstr ""
+
+#: includes/class-aitmt-live.php:53
+msgid "Language review: last 30 isolated jobs"
+msgstr ""
+
+#: includes/class-aitmt-live.php:53
+msgid "Check the source and target in Translation Matrix. Correct manually; no automatic retry. Fields: row, hash, route, batch, source length, reason:stage:response length, attempts."
+msgstr ""
+
+#: includes/class-aitmt-live.php:68
+msgid "Delete records for a disabled language"
+msgstr ""
+
+#. translators: %d: number of explicitly selected translations.
+#: includes/class-aitmt-live.php:74
+#, php-format
+msgid "Permanently delete the next %d records, including saved translations, for this language only."
+msgstr ""
+
+#: includes/class-aitmt-live.php:75
+msgid "Delete reviewed language records"
+msgstr ""
+
+#: includes/class-aitmt-live.php:83
+msgid "Confirmation required."
+msgstr ""
+
+#: includes/class-aitmt-live.php:85
+msgid "Queue busy. Retry later."
+msgstr ""
+
+#: includes/class-aitmt-live.php:101
+msgid "Language or records changed. Review the current counts again."
+msgstr ""
+
+#: includes/class-aitmt-openai-provider.php:14
+msgid "OpenAI API key is missing."
+msgstr ""
+
+#: includes/class-aitmt-openai-provider.php:101
+msgid "OpenAI request failed."
+msgstr ""
+
+#: includes/class-aitmt-openai-provider.php:114
+msgid "OpenAI returned an unexpected translation payload."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:211
+msgid "Could not enumerate product categories. Retry the preview."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:247
+msgid "Another tab is scanning. Refresh progress."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:252
+msgid "Preview changed. Refresh progress."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:268
+msgid "Resume the preview first."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:271
+msgid "Preview expired. Start a new scan."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:278
+msgid "Review or discard the current proposals before continuing."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:281
+msgid "Review the current batch before continuing."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:317
+msgid "Confirm the current preview."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:319
+msgid "Check the source language and enable runtime collection and storage before adding jobs."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:322
+msgid "Queue busy. Retry this step later."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:355
+msgid "I confirm the reviewed jobs and estimated usage."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:360
+msgid "Public HTML scan and recovery"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:360
+msgid "An empty queue is not a coverage report. Discovery reads the public catalog in batches, with up to 160 strings per URL and 1,500 proposals per review. No provider calls. JavaScript and AJAX are not executed."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:363
+msgid "Preview public pages"
+msgstr ""
+
+#. translators: 1: eligible objects discovered, 2: checked, 3: verified, 4: awaiting checks, 5: unavailable, 6: excluded.
+#: includes/class-aitmt-public-coverage.php:366
+#, php-format
+msgid "Eligible discovered: %1$d; checked: %2$d; verified: %3$d; pending among discovered: %4$d; unavailable: %5$d; excluded: %6$d."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:367
+msgid "Catalog enumeration is not finished. More objects may remain."
+msgstr ""
+
+#. translators: 1: proposed jobs, 2: recoverable jobs, 3: source characters, 4: jobs added after confirmation.
+#: includes/class-aitmt-public-coverage.php:369
+#, php-format
+msgid "Current review: %1$d jobs, %2$d recoverable, %3$d characters. Added: %4$d."
+msgstr ""
+
+#. translators: %s: estimated US dollar amount before credits.
+#: includes/class-aitmt-public-coverage.php:372
+#, php-format
+msgid "Google estimate before credits: US$%s. Actual billing depends on your account."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:373
+msgid "Cost unknown; depends on the provider and plan."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:374
+msgid "Observed public objects and string counts"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:378
+msgid "Scan step progress"
+msgstr ""
+
+#. translators: 1: confirmed jobs, 2: outstanding rechecks, 3: recovered jobs.
+#: includes/class-aitmt-public-coverage.php:381
+#, php-format
+msgid "Confirmed: %1$d; awaiting recheck: %2$d; recovered: %3$d."
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:382
+msgid "Resume preview"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:385
+msgid "Discard these proposals and continue discovery"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:387
+msgid "Scan next pages"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:388
+msgid "Pause discovery"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:390
+msgid "Recheck and add reviewed jobs"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:391
+msgid "Continue adding confirmed jobs"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:391
+msgid "Pause adding jobs"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:392
+msgid "Continue discovery"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:393
+msgid "Discard scan preview"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:400
+msgid "Last completed sample: eligible missing jobs by object and language at discovery"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:404
+msgid "Unverified (repeat preview for details)"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:410
+msgid "Stored jobs by language, source and status (independent of worker sessions)"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:415
+msgid "Most frequent skip reasons"
+msgstr ""
+
+#: includes/class-aitmt-public-coverage.php:417
+msgid "Legacy or unclassified; revalidate the source"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:169
+msgid "The settings migration could not be saved. Existing settings were left available in the migration backup."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:175
+msgid "The settings migration verification failed. Review the migration backup before changing provider settings."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:200
+msgid "AIT Multilingual Translate preserved all existing translations during the update. A manual scanner maintenance tool is available to preview obsolete aggregated scanner records and rebuild only missing queue items."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:201
+msgid "Review scanner maintenance"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:420
+msgid "AIT Multilingual Translate - Database Maintenance"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:421
+msgid "Inspect and clean translation data in small, resumable batches. Updates never delete translations automatically."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:431
+msgid "Translation rows"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:432
+msgid "Data size"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:433
+msgid "Index size"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:434
+msgid "Empty source type"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:435
+msgid "Page-load rows"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:436
+msgid "Legacy runtime rows"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:440
+msgid "Grouped statistics"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:445
+msgid "Target language"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:450
+msgid "Dry run and batched maintenance"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:456
+msgid "Operation"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:466
+msgid "Minimum age in days"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:475
+msgid "Dry run"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:480
+msgid "I understand that Apply changes one confirmed batch. Run Dry run first."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:484
+msgid "Apply one batch"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:488
+msgid "Scanner-derived Translation Memory"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:490
+msgid "Use Obsolete scanner-derived translations in the maintenance selector to preview records that no longer match any current scanner source. Manual/imported translations and every still-valid Translation Memory entry are always preserved. Nothing is removed during a plugin update."
+msgstr ""
+
+#. translators: 1: rows, 2: characters.
+#: includes/class-aitmt-runtime-maintenance.php:494
+#, php-format
+msgid "Detected obsolete scanner candidates: %1$s row(s), %2$s character(s)."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:505
+msgid "Original text preview"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:526
+msgid "Rebuild scans the current site and queues only missing translations. It does not delete or overwrite published, draft, manual, or imported translations."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:527
+msgid "Rebuild scanner queue"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:530
+msgid "Runtime diagnostics (last 14 days)"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:548
+msgid "Clear all queued jobs (translations are preserved)"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:549
+msgid "Clear all failed jobs (published/manual/import translations are preserved)"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:550
+msgid "Delete stale page-load cache rows"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:551
+msgid "Clear generated runtime translation cache (page-load and legacy rows)"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:552
+msgid "Delete confirmed legacy runtime rows"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:553
+msgid "Delete old failed rows"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:554
+msgid "Delete old unclassified runtime candidates"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:555
+msgid "Delete rows linked to missing posts"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:556
+msgid "Delete obsolete scanner-derived translations"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:557
+msgid "Classify high-confidence legacy rows"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:558
+msgid "Analyze translation table"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:559
+msgid "Optimize translation table (manual only)"
+msgstr ""
+
+#. translators: %s: scanner source type.
+#: includes/class-aitmt-runtime-maintenance.php:564
+#, php-format
+msgid "Clear queued jobs from source: %s"
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:628
+msgid "The scanner is unavailable."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:633
+msgid "Scanner rebuild finished."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:649
+msgid "Unknown maintenance operation."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:666
+#: includes/class-aitmt-runtime-maintenance.php:686
+msgid "Run Dry run first, then confirm Apply."
+msgstr ""
+
+#: includes/class-aitmt-runtime-maintenance.php:1327
+msgid "Translation table is unavailable."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:60
+msgid "Pages"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:60
+msgid "Published WordPress pages."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:61
+msgid "Posts"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:61
+msgid "Published blog and news posts."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:62
+msgid "Products"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:62
+msgid "Published WooCommerce product titles, descriptions, and selected visible attributes."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:63
+msgid "Elementor Page Content"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:63
+msgid "Visible widget fields from published Elementor pages."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:64
+msgid "Navigation Menus"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:64
+msgid "Shared menu labels visible on the frontend."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:65
+#: includes/class-aitmt-scanner.php:916
+msgid "Widgets"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:65
+msgid "Visible text from active widget instances."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:66
+msgid "Litho Mega Menu"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:66
+msgid "Published reusable mega menu content."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:67
+msgid "Elementor Library"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:67
+msgid "Saved Elementor templates. Enable only when they are used on the frontend."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:68
+msgid "Section Builder"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:68
+msgid "Reusable section templates."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:69
+msgid "SEO Title"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:69
+msgid "SEO titles from supported SEO plugins."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:70
+msgid "SEO Meta Description"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:70
+msgid "SEO descriptions from supported SEO plugins."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:71
+msgid "Taxonomies"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:71
+msgid "Public term names and descriptions."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:72
+msgid "Image Alt Text"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:72
+msgid "Alternative text for published media used by content."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:73
+msgid "Image Captions"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:73
+msgid "Published image captions."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:74
+msgid "Custom Fields"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:74
+msgid "Public human-readable custom fields. Keep disabled unless required."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:75
+msgid "Other Public Post Types"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:75
+msgid "Published content from other public post types."
+msgstr ""
+
+#. translators: %s: singular post type label.
+#: includes/class-aitmt-scanner.php:85
+#, php-format
+msgid "Post type: %s"
+msgstr ""
+
+#. translators: %s: plural post type label.
+#: includes/class-aitmt-scanner.php:88
+#, php-format
+msgid "Published %s content."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:617
+msgid "Scanner preview exclusions saved."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:667
+msgid "Translation table unavailable."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:680
+#: includes/class-aitmt-scanner.php:685
+msgid "Queue removal failed. No saved translations were removed."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:715
+msgid "Invalid scanner operation."
+msgstr ""
+
+#. translators: %d: number of deleted empty queued jobs.
+#: includes/class-aitmt-scanner.php:726
+#, php-format
+msgid "Removed %d queued jobs. Saved translations and scanner exclusions are unchanged. Maximum 1000 jobs per action."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:729
+msgid "Scanner exclusions saved. Existing translations were preserved. Object exclusions override individual field includes."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:800
+#: includes/class-aitmt-scanner.php:829
+msgid "New"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:833
+msgid "Partially translated"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:868
+msgid "Missing"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:869
+msgid "Partial"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:870
+msgid "Complete"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:874
+msgid "Published"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:875
+msgid "Manual"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:876
+msgid "Imported"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:877
+msgid "Draft"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:963
+msgid "Scanner source selection saved."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:994
+msgid "Frontend Content"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:995
+msgid "Frontend Shared Content"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:996
+msgid "Backend / Templates"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:997
+#: includes/class-aitmt-scanner.php:998
+msgid "Technical / Metadata"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1003
+msgid "Choose only content visitors need. New installations use a conservative frontend-first selection."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1024
+msgid "Save Scanner Sources"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1029
+msgid "Preview is generated locally. No provider request is made."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1034
+msgid "All usage types"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1040
+#: includes/class-aitmt-scanner.php:1096
+msgid "Source Type"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1042
+msgid "All source types"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1050
+msgid "All objects"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1056
+msgid "Inclusion"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1058
+msgid "All"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1059
+#: includes/class-aitmt-scanner.php:1108
+msgid "Included"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1060
+#: includes/class-aitmt-scanner.php:1108
+msgid "Excluded"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1063
+#: includes/class-aitmt-scanner.php:1101
+msgid "Translation Status"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1065
+msgid "All statuses"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1071
+msgid "Page / field / text"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1072
+msgid "Filter preview..."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1076
+msgid "Remove selected queued jobs? Saved translations will be preserved. A future scan may queue these fields again."
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1080
+msgid "Select all visible"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1081
+msgid "Select none"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1082
+msgid "Bulk action"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1083
+msgid "Exclude selected"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1084
+msgid "Remove selected from queue"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1085
+msgid "Include selected again"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1087
+msgid "Apply"
+msgstr ""
+
+#. translators: 1: matching unit count, 2: current page, 3: total pages.
+#: includes/class-aitmt-scanner.php:1088
+#, php-format
+msgid "%1$d units; page %2$d of %3$d"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1093
+#: includes/class-aitmt-scanner.php:1107
+msgid "Select"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1094
+msgid "Location"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1098
+msgid "Widget / Field"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1102
+msgid "Actions"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1108
+msgid "Open Source Object"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1117
+msgid "Exclude"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1117
+msgid "Include again"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1118
+msgid "Remove from queue"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1120
+msgid "Include object again"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1120
+msgid "Exclude entire object"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1140
+msgid "Frontend"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1141
+msgid "Frontend Shared"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1142
+msgid "Template / Backend"
+msgstr ""
+
+#: includes/class-aitmt-scanner.php:1144
+msgid "Metadata"
+msgstr ""
+
+#. translators: %s: Current WordPress site language code.
+#: includes/class-aitmt-settings.php:216
+#, php-format
+msgid "Auto: site language (%s)"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:223
+msgid "Leave on Auto to follow the WordPress site language."
+msgstr ""
+
+#: includes/class-aitmt-settings.php:251
+msgid "AI Provider"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:258
+msgid "OpenAI / ChatGPT"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:260
+msgid "Configure only the providers you plan to use. Provider requests are sent only after you save a key and start a translation action."
+msgstr ""
+
+#: includes/class-aitmt-settings.php:265
+msgid "OpenAI API key"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:269
+msgid "You can also define AITMT_OPENAI_API_KEY in wp-config.php."
+msgstr ""
+
+#: includes/class-aitmt-settings.php:274
+msgid "OpenAI model"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:285
+msgid "Automatically translate missing strings on page view"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:305
+msgid "Limits how many new strings are sent to AI from one page render."
+msgstr ""
+
+#: includes/class-aitmt-settings.php:316
+msgid "Language URL mode"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:320
+msgid "Directory URLs: /en/about/"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:325
+msgid "Query URLs: /about/?lang=en"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:330
+msgid "Default language URL"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:378
+msgid "Try to show in header via wp_body_open"
+msgstr ""
+
+#: includes/class-aitmt-settings.php:386
+msgid "Shortcode: [aitmt_language_switcher]."
+msgstr ""
+
+#: includes/class-aitmt-settings.php:395
+msgid "Allow administrators to edit translated text from the frontend"
+msgstr ""
+
+#: includes/class-aitmt-widget.php:14
+msgid "Language switcher for AIT Multilingual Translate."
+msgstr ""
+
+#: includes/class-aitmt-widget.php:35
+msgid "Title:"
 msgstr ""

@@ -70,6 +70,13 @@ final class AITMT_OpenAI_Provider
             ),
         );
 
+        $budget = aitmt_fallback_provider_quota_check('openai', $segments);
+        if (!is_wp_error($budget)) {
+            $budget = AITMT_Dispatch_Budget::reserve('openai', $segments);
+        }
+        if (is_wp_error($budget)) {
+            return $budget;
+        }
         $response = wp_remote_post(
             'https://api.openai.com/v1/responses',
             array(
