@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AIT Multilingual Translate 0.4.7\n"
+"Project-Id-Version: AIT Multilingual Translate 0.4.8\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ait-multilingual-translate\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4122,4 +4122,61 @@ msgstr ""
 
 #: includes/class-aitmt-widget.php:35
 msgid "Title:"
+msgstr ""
+
+msgid "Edit static labels in Translation Matrix"
+msgstr ""
+
+msgid "Customer and order details cannot be edited or collected."
+msgstr ""
+
+msgid "Edit saved storefront labels"
+msgstr ""
+
+msgid "Missing WordPress or WooCommerce storefront translations:"
+msgstr ""
+
+msgid "Check translation updates"
+msgstr ""
+
+msgid "Install missing language packs with WP-CLI"
+msgstr ""
+
+msgid "Run these commands on your staging site. They install official translations without changing Site Language."
+msgstr ""
+
+msgid "System translations"
+msgstr ""
+
+msgid "Catalog"
+msgstr ""
+
+msgid "Source label"
+msgstr ""
+
+msgid "Search installed catalogs"
+msgstr ""
+
+msgid "No matching plain-text labels in the installed catalogs."
+msgstr ""
+
+msgid "Installed translation: %s"
+msgstr ""
+
+msgid "No installed translation"
+msgstr ""
+
+msgid "Save manual override"
+msgstr ""
+
+msgid "Approve queue: %1$d characters; estimated cost: %2$s"
+msgstr ""
+
+msgid "Access denied."
+msgstr ""
+
+msgid "Unknown label or language."
+msgstr ""
+
+msgid "Enter a plain-text translation."
 msgstr ""

@@ -475,6 +475,9 @@ final class AITMT_Scanner
         if ('' === $source_type) {
             return false;
         }
+        if ('system_catalog' === $source_type) {
+            return AITMT_System_Labels::queue_row_approved($row);
+        }
         if (in_array($source_type, array('frontend_editor', 'manual', 'import', 'provider', 'shortcode', 'runtime'), true)) {
             return true;
         }

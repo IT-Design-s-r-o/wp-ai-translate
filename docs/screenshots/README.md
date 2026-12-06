@@ -1,6 +1,6 @@
-# Screen guide | 0.4.7 Public Beta
+# Screen guide | 0.4.8 Public Beta Build
 
-Captured from the accepted ZIP on an isolated WordPress demo with invented content and a local mock provider. No live credentials, provider spending or customer records are illustrated.
+The gallery retains the 0.4.7 demo screens for unchanged workflows. The refreshed Dashboard, Matrix and Scanner show 0.4.8; the catalog, Classic cart and Blocks checkout show its new storefront workflow. No live credentials, provider spending or customer records are illustrated.
 
 | Task | Screen |
 | --- | --- |
@@ -10,6 +10,9 @@ Captured from the accepted ZIP on an isolated WordPress demo with invented conte
 | Limit spending and configure scheduling | [Budget & Automation](../../wordpress-org-assets/screenshot-4.png) |
 | Set up the visitor selector or advanced options | [Language Switcher](language-switcher.png), [Advanced](advanced.png) |
 | Review the source and each target | [Translation Matrix](../../wordpress-org-assets/screenshot-5.png) |
+| Review a storefront label | [System translations](../../wordpress-org-assets/screenshot-9.png) |
+| Compare native store labels | [Classic Cart](../../wordpress-org-assets/screenshot-10.png), [Blocks Checkout](../../wordpress-org-assets/screenshot-11.png) |
+| Check a signed-out storefront | [My Account with empty login and registration forms](storefront-account.png) |
 | Manage discovery and the queue | [Scanner overview](scanner-overview.png), [Budget confirmation](../../wordpress-org-assets/screenshot-6.png) |
 | Find tools or get help | [Tools & Support](../../wordpress-org-assets/screenshot-7.png), [Support](support.png), [Report Bug](report-bug.png), [Feedback](feedback.png) |
 | Configure a new installation | [Setup Wizard](setup-wizard.png) |

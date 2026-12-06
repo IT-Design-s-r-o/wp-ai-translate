@@ -1,6 +1,6 @@
 # Installation
 
-1. Back up your database and plugin files. Download the installable ZIP and SHA256SUMS.txt from the [0.4.7 release](https://github.com/IT-Design-s-r-o/wp-ai-translate/releases/tag/v0.4.7). Do not use the GitHub source-code ZIP.
+1. Back up your database and plugin files. Download the installable ZIP and SHA256SUMS.txt from the [0.4.8 release](https://github.com/IT-Design-s-r-o/wp-ai-translate/releases/tag/v0.4.8). Do not use the GitHub source-code ZIP.
 2. In WordPress, open **Plugins > Add New > Upload Plugin**.
 3. Upload the release ZIP.
 4. Activate **AIT Multilingual Translate**.

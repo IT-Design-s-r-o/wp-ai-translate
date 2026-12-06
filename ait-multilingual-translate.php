@@ -3,7 +3,7 @@
  * Plugin Name: AIT Multilingual Translate
  * Description: AI-powered multilingual translation plugin compatible with WooCommerce and Elementor, with SEO-friendly URLs and frontend editing support.
  * Plugin URI: https://wp-ai.itdesign.biz
- * Version: 0.4.7
+ * Version: 0.4.8
  * Author: sotter IT Design
  * Author URI: https://wp-ai.itdesign.biz
  * Text Domain: ait-multilingual-translate
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AITMT_VERSION', '0.4.7');
+define('AITMT_VERSION', '0.4.8');
 require_once __DIR__ . '/includes/class-aitmt-dispatch-budget.php';
 define('AITMT_PLUGIN_FILE', __FILE__);
 define('AITMT_PUBLIC_NAME', 'AIT Multilingual Translate');
@@ -38,6 +38,7 @@ require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-locales.php';
 require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-interface-language.php';
 require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-scanner.php';
 require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-public-coverage.php';
+require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-storefront.php';
 require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-live.php';
 require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-provider-registry.php';
 require_once AITMT_PLUGIN_DIR . 'includes/class-aitmt-runtime-maintenance.php';
@@ -82,7 +83,7 @@ function aitmt_register_fallback_admin()
     add_action('wp_ajax_aitmt_live_status', array('AITMT_Live','status'));
     add_action('admin_post_aitmt_remove_language', array('AITMT_Live','remove_language'));
     add_action('template_redirect', array('AITMT_Public_Coverage','attest'), -100);
-    add_action('wp', array('AITMT_Public_Coverage','private_locale'));
+    AITMT_Storefront::register();
     add_action('update_option_aitmt_options', array('AITMT_Public_Coverage','quota_changed'), 20, 2);
     aitmt_fallback_prime_language_request();
 
@@ -1403,6 +1404,9 @@ function aitmt_fallback_current_url()
 
 function aitmt_fallback_capture_route_debug()
 {
+    if (aitmt_fallback_is_woocommerce_private_request() || aitmt_fallback_is_unsafe_page_load_request()) {
+        return;
+    }
     if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || !is_user_logged_in() || !current_user_can('manage_options')) {
         return;
     }
@@ -3648,6 +3652,7 @@ function aitmt_fallback_enabled_languages()
 
 function aitmt_fallback_current_language()
 {
+    if (AITMT_Storefront::cart_language() !== '') { return AITMT_Storefront::cart_language(); }
     $enabled = aitmt_fallback_enabled_languages();
     $default_language = aitmt_fallback_default_frontend_language();
 
@@ -3737,6 +3742,10 @@ function aitmt_fallback_language_from_path()
 
 function aitmt_fallback_language_url($language)
 {
+    if (AITMT_Storefront::sensitive_url(aitmt_fallback_request_uri(true))) {
+        // Never clone an order credential or a nonce into alternate language links.
+        return aitmt_fallback_apply_language_to_url(home_url('/'), $language);
+    }
     $language = aitmt_fallback_normalize_language($language);
     $options = aitmt_fallback_options();
     $default_language = aitmt_fallback_default_frontend_language();
@@ -3802,6 +3811,7 @@ function aitmt_fallback_strip_language_segment($segments)
 
 function aitmt_fallback_apply_language_to_url($url, $language)
 {
+    if (AITMT_Storefront::sensitive_url($url)) { return $url; }
     $url = trim(html_entity_decode((string) $url, ENT_QUOTES, 'UTF-8'));
 
     if ('' === $url || '#' === $url || 0 === strpos($url, '#')) {
@@ -5512,7 +5522,7 @@ function aitmt_fallback_enqueue_frontend_editor()
         wp_add_inline_style('aitmt-frontend', wp_strip_all_tags((string) $options['selector_custom_css']));
     }
 
-    if (!aitmt_fallback_frontend_editor_enabled()) {
+    if (!aitmt_fallback_frontend_editor_enabled() || aitmt_fallback_is_woocommerce_private_request()) {
         return;
     }
 
@@ -5528,6 +5538,15 @@ function aitmt_fallback_admin_bar_editor_node($wp_admin_bar)
         return;
     }
 
+    if (!is_admin() && aitmt_fallback_is_woocommerce_private_request()) {
+        $wp_admin_bar->add_node(array(
+            'id' => 'aitmt-frontend-editor',
+            'title' => __('Edit static labels in Translation Matrix', 'ait-multilingual-translate'),
+            'href' => admin_url('admin.php?page=ait-multilingual-translate-translations'),
+            'meta' => array('title' => __('Customer and order details cannot be edited or collected.', 'ait-multilingual-translate')),
+        ));
+        return;
+    }
     $wp_admin_bar->add_node(array(
         'id' => 'aitmt-frontend-editor',
         'title' => __('AI Translate Edit', 'ait-multilingual-translate'),
@@ -5829,6 +5848,7 @@ function aitmt_fallback_translate_segments($segments, $source_language, $target_
     $clean_segments = array();
     foreach ($segments as $text) {
         $text = aitmt_fallback_normalize_text((string) $text);
+        if (AITMT_Storefront::already_rendered($text)) { continue; }
         if (aitmt_fallback_is_translatable_text($text, true, array('source_type' => 'page_load', 'field_key' => 'segment'))) {
             $clean_segments[aitmt_fallback_translation_hash($text)] = $text;
         }
@@ -7025,7 +7045,7 @@ function aitmt_fallback_enqueue_translation($source_text, $source_language, $tar
     // Shared text has one job. A new included owner may replace an excluded legacy owner, never saved memory.
     if (0 === $result) {
         $existing = $wpdb->get_row($wpdb->prepare(
-            "SELECT id, source_type, object_id, field_key FROM {$table} WHERE source_hash = %s AND source_language = %s AND target_language = %s AND context = 'html' AND status = 'queued' AND translated_text = '' AND provider NOT IN ('manual', 'import') LIMIT 1",
+            "SELECT id, source_type, object_id, field_key, source_text, source_language, target_language FROM {$table} WHERE source_hash = %s AND source_language = %s AND target_language = %s AND context = 'html' AND status = 'queued' AND translated_text = '' AND provider NOT IN ('manual', 'import') LIMIT 1",
             $hash, aitmt_fallback_normalize_language($source_language), aitmt_fallback_normalize_language($target_language)
         ), ARRAY_A);
         if ($existing && !AITMT_Scanner::queue_row_enabled($existing, $scanner_options)) {
@@ -7146,6 +7166,7 @@ function aitmt_fallback_normalize_source_type($source_type)
         'wpfd_file',
         'page_load',
         'string',
+        'system_catalog',
         'scan',
         'seo',
         'manual',
@@ -10589,6 +10610,7 @@ function aitmt_fallback_translations_page()
     ?>
     <div class="aitmt-wide-card">
         <h2><?php esc_html_e('Translations Matrix', 'ait-multilingual-translate'); ?></h2>
+        <?php AITMT_System_Labels::panel('ait-multilingual-translate-translations'); ?>
         <div class="aitmt-matrix-actions">
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <?php wp_nonce_field('aitmt_scan_site'); ?>
@@ -10800,6 +10822,7 @@ function aitmt_fallback_scanner_page()
     ?>
     <div class="aitmt-wide-card">
         <h2><?php esc_html_e('Scanner and Queue', 'ait-multilingual-translate'); ?></h2>
+        <?php AITMT_System_Labels::panel('ait-multilingual-translate-scanner'); ?>
         <?php AITMT_Public_Coverage::panel(); ?>
         <?php AITMT_Live::diagnostics(); ?>
         <section id="aitmt-worker" class="aitmt-worker-box" data-status="<?php echo esc_attr($worker_state['status']); ?>">

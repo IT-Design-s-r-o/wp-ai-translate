@@ -17,4 +17,6 @@ Start with one short, public page and one target language on staging. Opening Da
 - **LiteSpeed or another page cache:** check the source and two target URLs both cold and warm as a visitor. If the wrong language appears, inspect language-aware cache keys, redirects and the affected cached URL before purging; do not purge the whole site for every string.
 - **Disabled languages:** disabling a language is not deletion. Database Maintenance previews records for a disabled language. Explicitly confirming deletes up to 250 selected records, including saved translations, for that language. Back up first; the translation memory cannot recover an entry you have deleted.
 
-See [installation and rollback](installation.md), [provider budgets](providers.md), [FAQ](faq.md) and [release verification](releases/0.4.7/compatibility.md).
+On a normal public page an administrator can enable the frontend editor, select a highlighted source string, check the target language and save a correction. Revisit signed out. On a private commerce page use the Translation Matrix link instead; choosing a customer field is not supported. For interface text use [System translations](static-system-labels.md).
+
+See [installation and rollback](installation.md), [provider budgets](providers.md), [store language packs](store-language-packs.md), [FAQ](faq.md) and [release verification](releases/0.4.8/notes.md).

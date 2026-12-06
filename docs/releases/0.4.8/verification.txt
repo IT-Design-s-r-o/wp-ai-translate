@@ -1,0 +1,13 @@
+AIT Multilingual Translate 0.4.8 | Public Beta Build
+Release ZIP SHA-256: B593716044EEF9DF1CD67F04E79216BFC64A0AF9F5D8729E19C365378711FC9B
+Accepted staging ZIP SHA-256: 5D81F420ED7FA91DE65E88E2EC192B38CBA52D022493760952085D63862075FC
+Result: 0 ERROR / 376 WARNING. Re-run on the final ZIP in a network-isolated demo WordPress installation.
+Command: wp plugin check ait-multilingual-translate --format=json
+PHP syntax: all 27 packaged PHP files passed.
+No warning codes added or removed vs final acceptance; identical counts per code.
+Known items include direct database access, caching and bounded backtrace diagnostics.
+No warning suppression or runtime changes were made for this publication.
+All 317 files in the ZIP match the SVN trunk and tag snapshots byte for byte.
+Only README.md, CHANGELOG.md and readme.txt differ from the accepted ZIP.
+Git sources match the ZIP allowing the repository's normal text line-ending conversion.
+No live provider, production deployment, real payment or WordPress.org SVN publication performed.

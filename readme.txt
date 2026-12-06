@@ -4,7 +4,7 @@ Donate link: https://wp-ai.itdesign.biz/support-development/
 Tags: translation, ai, multilingual, ecommerce, localization
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 0.4.7
+Stable tag: 0.4.8
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,6 +28,10 @@ Choose Google Cloud Translation or another provider. Review pending jobs and cha
 Translation memory reuses a saved translation for matching source text and target language. Review machine translations in the Translation Matrix, edit them on the frontend as an administrator, or import and export CSV, PO and MO files. Visitors can switch language using a menu, shortcode, widget or Elementor switcher. Flag images are bundled locally.
 
 This is a public beta. Test your theme, dynamic content and store on staging; machine translations may need human editing.
+
+= Storefront and privacy =
+
+Product and category descriptions are public content. Cart, Checkout and My Account are not scanner sources. For static interface labels, Classic and Blocks use installed language packs. In Scanner or Translations, search System translations to review a missing plain-text label by catalog, context and language. You can save a manual override or explicitly approve a provider job. Opening a private page does not authorize provider use or send billing fields for translation.
 
 = Trademark notice =
 
@@ -119,8 +123,13 @@ Baidu Qianfan:
 3. To use machine translation, configure a provider key and set request and character limits. Also configure quotas in the provider account. A key is not required for manual translation.
 4. Open Scanner, select sources and preview the strings. Review the estimate before starting Translate website. Enable background processing only when you are ready.
 5. Review the results in Translations. Add a menu switcher or the [aitmt_language_switcher] shortcode and check the translated page as a visitor.
+6. For a store, install official WordPress and WooCommerce translations for each target locale. On staging, use Settings > General > Site Language and Dashboard > Updates > Update Translations. Restore the intended site language afterward. AIT does not download language packs.
 
 == Frequently Asked Questions ==
+
+= Why are some checkout labels still in English? =
+
+Check whether the correct locale has a WooCommerce language pack. Blocks use script-specific JSON files as well as PHP translations. Use System translations for supported singular labels. Account details, customer names and order data are intentionally not machine translated.
 
 = Will a visitor trigger a paid request? =
 
@@ -156,8 +165,17 @@ Translations are stored in the WordPress database. Provider credentials can be c
 6. Scanner queue estimate and budget confirmation before translation.
 7. Tools & Support, including optional support for plugin development.
 8. A translated Elementor page viewed as a visitor in Georgian.
+9. Search installed system translations by source label, catalog and target language.
+10. Georgian Classic Cart totals on a demonstration store.
+11. Payment options and the order button on a Georgian Blocks checkout.
 
 == Changelog ==
+
+= 0.4.8 =
+* Review installed system labels in Scanner or Translations. Apply a manual translation to a specific catalog and context or approve a missing label for the normal budget-controlled queue.
+* Reuse approved plain-text labels in PHP and WooCommerce Blocks without collecting checkout fields or translating private document HTML.
+* Separate saved storefront labels from private customer data and use native language packs on supported WooCommerce routes.
+* Provide a Translation Matrix link for administrators on private pages. No translation or queue reset on upgrade.
 
 = 0.4.7 =
 * Isolate suspect Google queue results when response order is reliable. Retain accepted translations and the request's character reservation.
@@ -188,6 +206,9 @@ Translations are stored in the WordPress database. Provider credentials can be c
 Earlier changes are listed in CHANGELOG.md in the plugin package.
 
 == Upgrade Notice ==
+
+= 0.4.8 =
+Back up files and database, pause active work and replace the plugin without uninstalling. Existing translations and budget history are retained. Check store language packs before resuming work.
 
 = 0.4.7 =
 Existing translations and budget history are retained. A previously failed worker does not restart automatically. Review the remaining budget before explicitly restarting it.

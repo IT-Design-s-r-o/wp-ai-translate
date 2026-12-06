@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>AIT Multilingual Translate</title>
+  <rect x="4" y="4" width="248" height="248" rx="40" fill="#17191c"/>
+  <path fill="#ffbf0b" d="M54 42h146a12 12 0 0 1 12 12v31H87c-12 0-12 32 0 32h52v95h-23a22 22 0 0 0-44 0H54a12 12 0 0 1-12-12V54a12 12 0 0 1 12-12Zm122 75h18v26a12 12 0 0 0 12 12h6v45a12 12 0 0 1-12 12h-24Z"/>
+</svg>

@@ -1,6 +1,6 @@
 # AIT Multilingual Translate
 
-**0.4.7 Public Beta** · [Download the installable ZIP](https://github.com/IT-Design-s-r-o/wp-ai-translate/releases/download/v0.4.7/ait-multilingual-translate.zip) · [Release notes](docs/releases/0.4.7/notes.md) · [Compatibility and open warnings](docs/releases/0.4.7/compatibility.md)
+**0.4.8 Public Beta Build** · [Download the installable ZIP](https://github.com/IT-Design-s-r-o/wp-ai-translate/releases/download/v0.4.8/ait-multilingual-translate.zip) · [Release notes and verification](docs/releases/0.4.8/notes.md)
 
 ![AIT Multilingual Translate](wordpress-org-assets/banner-772x250.png)
 
@@ -12,7 +12,9 @@ Translate selected WordPress pages, posts, Elementor fields and WooCommerce cata
 
 New here? Follow [installation and safe upgrades](docs/installation.md), then the [step-by-step user guide](docs/user-guide.md). See [provider setup and billing](docs/providers.md), the [FAQ](docs/faq.md) and the [screen guide](docs/screenshots/README.md).
 
-In 0.4.7, public discovery and confirmed queue additions can advance in the open Scanner tab. Viewing progress never authorizes a translation. Suspect Google results stay unpublished for review while independent jobs continue. See Database Maintenance for optional, confirmed cleanup of a disabled language.
+For a store, [install the official language packs](docs/store-language-packs.md) first. Version 0.4.8 uses native PHP and JavaScript catalogs on Classic and Blocks screens. Use [System translations](docs/static-system-labels.md) to review a missing label without scanning private checkout or order data.
+
+Public discovery and confirmed queue additions can advance in the open Scanner tab. Viewing progress never authorizes translation. Questionable results in an ordered Google batch can stay unpublished while valid results are retained. Database Maintenance offers optional, confirmed cleanup of a disabled language.
 
 1. Install the plugin ZIP on staging and open **AI Translate > Setup Wizard**.
 2. Select the original language, one target language and a small set of published sources.

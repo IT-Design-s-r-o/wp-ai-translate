@@ -43,8 +43,9 @@ final class AITMT_Public_Coverage {
         $keys=array('lang','aitmt_lang');
         if (self::scan_pair()) { $keys[]='aitmt_scan'; }
         if (is_admin() || wp_doing_ajax() || is_user_logged_in() || is_preview() || is_customize_preview()
-            || array_diff(array_keys($_COOKIE),array('aitmt_language')) || array_diff(array_keys($_GET),$keys)
+            || array_diff(array_keys($_COOKIE),array('aitmt_language','aitmt_wc_proof')) || array_diff(array_keys($_GET),$keys)
             || aitmt_fallback_is_unsafe_page_load_request() || aitmt_fallback_is_woocommerce_private_request()) { return false; }
+        if (AITMT_Storefront::native_store_output()) { $reason='localized_storefront_not_source'; return false; }
         if (is_singular()) { return self::identity(get_queried_object_id(),'post',$o); }
         if (is_tax('product_cat') && !is_paged() && !is_feed()) {return self::identity(get_queried_object_id(),'term',$o);}
         $reason='unsupported_public_context';
@@ -72,29 +73,6 @@ final class AITMT_Public_Coverage {
         if (!preg_match('/^public_(post|term):[a-f0-9]{16}$/D',$field,$m)) { return 'runtime_public_origin_unverified'; }
         $origin = self::identity(absint($row['object_id'] ?? 0),$m[1],$o);
         return $origin && $origin[1] === $field ? '' : 'runtime_source_changed_private_or_excluded';
-    }
-
-    public static function private_locale() {
-        if (!function_exists('WC') || is_admin() || wp_doing_ajax() || !aitmt_fallback_is_woocommerce_private_request()) { return; }
-        $lang = aitmt_fallback_current_language();
-        if ($lang === aitmt_fallback_source_language() || !in_array($lang,aitmt_fallback_enabled_languages(),true)) { return; }
-        add_filter('woocommerce_get_cart_url',static function($url)use($lang){
-            if (false!==strpos($url,'?') || false!==strpos($url,'#')) { return $url; }
-            return aitmt_fallback_apply_language_to_url($url,$lang);
-        });
-        $locales = array('ru'=>'ru_RU','uk'=>'uk','ka'=>'ka_GE','en'=>'en_US');
-        switch_to_locale($locales[$lang] ?? $lang);
-        if ('1' !== (aitmt_fallback_options()['runtime_translate_woocommerce_private'] ?? '0')) { return; }
-        // Only fixed WooCommerce catalogue labels, never an interpolated order message.
-        $labels=array('Shop','Description','Add to cart','Related products','Checkout','Cart','My account','Order received','Billing details','Place order','Product','Subtotal','Total','SKU');
-        $texts=array();foreach($labels as $label){$texts[aitmt_fallback_translation_hash($label)]=$label;}
-        $memory=aitmt_fallback_get_existing_translations($texts,aitmt_fallback_source_language(),$lang,false,false);
-        if($memory){
-            add_filter('gettext_woocommerce',static function($translation,$original)use($texts,$memory){
-                if($translation!==$original || !in_array($original,$texts,true)){return $translation;}
-                return $memory[aitmt_fallback_translation_hash($original)]??$translation;
-            },20,2);
-        }
     }
 
     public static function quota_changed($old,$new) {
@@ -150,6 +128,8 @@ final class AITMT_Public_Coverage {
         if (!$url) {$reason='ineligible_permalink';}
         if (!$origin || !$url) { return false; }
         $nonce=str_replace('-','',wp_generate_uuid4());
+        // Core can provision the signing salt lazily. Resolve it before starting the loopback.
+        $expected_proof=self::proof($origin,$nonce);
         $url=add_query_arg(array('lang'=>aitmt_fallback_source_language(),'aitmt_scan'=>$nonce),$url);
         // A step visits at most two objects. Allow a cold WooCommerce render without retrying the URL.
         $response=wp_safe_remote_get($url,array('timeout'=>12,'redirection'=>0,'limit_response_size'=>524289,'cookies'=>array(),
@@ -176,7 +156,7 @@ final class AITMT_Public_Coverage {
             return false;
         }
         $proof=(string)wp_remote_retrieve_header($response,'x-aitmt-public-source');
-        if($proof==='' || !hash_equals(self::proof($origin,$nonce),$proof)){
+        if($proof==='' || !hash_equals($expected_proof,$proof)){
             $reason=($proof===''?'missing_source_header':'invalid_source_signature').$cache;return false;
         }
         if(stripos((string)wp_remote_retrieve_header($response,'content-type'),'text/html')!==0){$reason='unexpected_content_type';return false;}

@@ -4,6 +4,17 @@ All notable changes to AIT Multilingual Translate are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.8] - WooCommerce storefront localization | Public Beta Build
+
+- Search local PHP and JavaScript language packs from Scanner and Translation Matrix. Missing plain-text labels can be budgeted and queued from the admin; opening a checkout never schedules translation.
+- Apply reviewed translations at verified literal PHP calls and in script-specific Jed catalogs before Blocks render. Preserve installed translations unless a manual override is selected.
+- Allow extensions to declare a static label by stable source ID, context and source language and render by ID without passing visitor text.
+
+- Separate saved static component labels on private WooCommerce pages from runtime discovery and paid translation.
+- Use native storefront locale selection and signed language continuity for selected WooCommerce cart requests.
+- Direct administrators to the Translation Matrix instead of inspecting customer and order fields in a private page.
+- Preserve translations, failed jobs, quotas and existing opt-in settings on upgrade.
+
 ## [0.4.7] - Translation reliability and live progress
 
 - Preserve valid siblings in ordered Google Basic v2 queue responses. Isolate questionable translations for manual review; malformed batches and provider failures still stop safely.
