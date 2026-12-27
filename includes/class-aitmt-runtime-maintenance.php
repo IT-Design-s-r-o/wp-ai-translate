@@ -416,8 +416,9 @@ final class AITMT_Runtime_Maintenance
         $operations = self::operations();
         $obsolete_preview = self::obsolete_scanner_candidates(20);
         ?>
-        <div class="wrap aitmt-admin-wrap">
-            <h1><?php esc_html_e('AIT Multilingual Translate - Database Maintenance', 'ait-multilingual-translate'); ?></h1>
+        <?php if (class_exists('AITMT_Workspace')) { aitmt_fallback_admin_page_start(__('Database Maintenance', 'ait-multilingual-translate')); } else { ?>
+            <div class="wrap aitmt-admin-wrap"><h1><?php esc_html_e('Database Maintenance', 'ait-multilingual-translate'); ?></h1>
+        <?php } ?>
             <p><?php esc_html_e('Inspect and clean translation data in small, resumable batches. Updates never delete translations automatically.', 'ait-multilingual-translate'); ?></p>
 
             <?php if (is_array($result)) : ?>

@@ -121,27 +121,58 @@ final class AITMT_Locales {
 		$original = trim( preg_replace( $pattern, '', wp_strip_all_tags( $source ) ) );
 		$lang = self::base( $target_locale );
 		// These are contrary signals for human review, not a language identification model.
-		if ( 'uk' === $lang && preg_match( '/[ыэъё]|\b(?:это|этот|чтобы|работы|услуги|вашей|записаться)\b/iu', $text ) ) { return 'uk_conflicting_language'; }
+		if ( 'uk' === $lang && preg_match( '/[ыэъё]|\b(?:это|этот|чтобы|работы|услуги|вашей|записаться|главная|контакты)\b/iu', $text ) ) { return 'uk_conflicting_language'; }
 		if ( 'ru' === $lang && preg_match( '/[іїєґ]/iu', $text ) ) { return 'ru_conflicting_language'; }
-		if ( 'uk' === $lang && preg_match( '/\p{Cyrillic}/u', $text )
-			&& ! preg_match( '/[іїєґ]|\b(?:години|роботи|послуги|ласкаво|просимо|пошук|назад|так|головна|товар|меню|контакти|кошик|додати|продовжити)\b/iu', $text ) ) {
-			// Shared Cyrillic alone is insufficient. Ambiguous labels can be approved manually.
-			return 'uk_language_uncertain';
-		}
+        // Shared Cyrillic is valid Ukrainian. Absence of a locale-specific letter
+        // in a short label is not evidence of a provider error.
+        if ( in_array($lang,array('ru','uk'),true) && preg_match('/(?![\p{Cyrillic}\p{Latin}])\p{L}/u',$text) ) {
+            return 'target_script_uncertain';
+        }
 		if ( $text === $original && ! preg_match( '/[^\p{Latin}\p{N}\p{P}\p{S}\s]/u', $text ) ) {
 			if ( ! preg_match( '/\p{L}/u', $text ) || preg_match( '/^(?:[A-Z][A-Z0-9.-]{1,12}|[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+|[A-Z][a-zA-Z0-9.-]+ (?:Pro|Plus|Max|XL))$/D', $text )
 				|| preg_match( '/^\d[\d\s.,×x-]*\s*(?:mg|ml|mm|cm|kg|MHz|µm|mL)$/u', $text ) ) { return ''; }
 		}
-		if ( in_array( $lang, array( 'uk','ru','ka','ar','he','zh','ja','ko' ), true ) && preg_match( '/\p{Latin}/u', $text ) && ! preg_match( '/[^\p{Latin}\p{N}\p{P}\p{S}\s]/u', $text ) ) { return 'latin_label_uncertain'; }
+		if ( in_array( $lang, array( 'uk','ru','ka','ar','he','zh','ja','ko','hy','el','hi','th','bn','fa' ), true ) && preg_match( '/\p{Latin}/u', $text ) && ! preg_match( '/[^\p{Latin}\p{N}\p{P}\p{S}\s]/u', $text ) ) { return 'latin_label_uncertain'; }
 		return self::matches_target_script( $text, $target_locale ) ? '' : 'target_script_uncertain';
+	}
+
+	/** A Georgian sentence can include Latin product names, numbers and punctuation. */
+	public static function georgian_label( $text ) {
+		$text = html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$text = preg_replace( '/\{\{[^{}]*\}\}|%(?:[0-9]+\$)?[sdif]|\{[a-zA-Z_][\w.]*\}/u', '', $text );
+		if ( null === $text || preg_match( '/(?![\p{Georgian}\p{Latin}])\p{L}/u', $text ) ) {
+			return false;
+		}
+		return 1 === preg_match( '/(?=\p{L})\p{Georgian}/u', $text ) || ! preg_match( '/\p{L}/u', $text );
+	}
+
+	/** Preserve intentional manual overrides and imports. Leave rejected rows editable. */
+	public static function suspect_georgian( $row ) {
+		if ( 'published' !== ( $row['status'] ?? '' ) || 'ka' !== self::base( $row['target_language'] ?? '' ) ) {
+			return false;
+		}
+		$text = (string) ( $row['translated_text'] ?? '' );
+		$source = (string) ( $row['source_text'] ?? '' );
+		if ( self::georgian_label( $text ) ) {
+			return false;
+		}
+		return '' === $source || '' !== self::review_reason( $source, $text, 'ka' );
 	}
 
 	public static function matches_target_script( $text, $target_locale ) {
 		$text = trim( wp_strip_all_tags( (string) $text ) );
 		$base = self::base( $target_locale );
+		if ( 'ka' === $base ) {
+			return self::georgian_label( $text );
+		}
 		$patterns = array(
-			'ka' => '/\p{Georgian}/u',
-			'ru' => '/\p{Cyrillic}/u',
+            'hy' => '/\p{Armenian}/u',
+            'el' => '/\p{Greek}/u',
+            'hi' => '/\p{Devanagari}/u',
+            'th' => '/\p{Thai}/u',
+            'bn' => '/\p{Bengali}/u',
+            'fa' => '/\p{Arabic}/u',
+            'ru' => '/\p{Cyrillic}/u',
 			'uk' => '/\p{Cyrillic}/u',
 			'ar' => '/\p{Arabic}/u',
 			'he' => '/\p{Hebrew}/u',
@@ -150,7 +181,9 @@ final class AITMT_Locales {
 			'ko' => '/\p{Hangul}/u',
 		);
 		if ( ! isset( $patterns[ $base ] ) ) {
-			return true;
+            if (in_array($base,array('en','fr','es','it','de','pt','nl','pl','cs','sk','tr','sv','da','ro','fi','vi','id','hu'),true)
+                && preg_match('/\p{L}/u',$text) && !preg_match('/\p{Latin}/u',$text)) { return false; }
+            return true;
 		}
 
 		if ( 1 === preg_match( $patterns[ $base ], $text ) ) {
@@ -158,7 +191,6 @@ final class AITMT_Locales {
 		}
 
 		$foreign_scripts = array(
-			'ka' => '/[\p{Cyrillic}\p{Thai}\p{Arabic}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
 			'ru' => '/[\p{Georgian}\p{Thai}\p{Arabic}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
 			'uk' => '/[\p{Georgian}\p{Thai}\p{Arabic}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
 			'ar' => '/[\p{Georgian}\p{Cyrillic}\p{Thai}\p{Hebrew}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u',
@@ -173,7 +205,7 @@ final class AITMT_Locales {
 		}
 
 		// Short Latin brand names and technical labels may remain unchanged.
-		return self::text_length( $text ) < 12;
+		return 1 === preg_match( '/^[\p{Latin}\p{N}\p{P}\p{S}\p{M}\s]{0,11}$/uD', $text );
 	}
 
 	/**

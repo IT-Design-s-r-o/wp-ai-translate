@@ -106,7 +106,34 @@ final class AITMT_Scanner
         );
     }
 
+    public static function menu_items($options) {
+        $buckets=array();
+            foreach (wp_get_nav_menus() as $menu) {
+                foreach (wp_get_nav_menu_items($menu->term_id, array('post_status' => 'publish')) ?: array() as $item) {
+                    aitmt_fallback_add_scan_source_text($buckets, 'menu', $item->title, $item->ID, 'menu_title');
+                    aitmt_fallback_add_scan_source_text($buckets, 'menu', $item->attr_title, $item->ID, 'menu_attr_title');
+                    aitmt_fallback_add_scan_source_text($buckets, 'menu', $item->description, $item->ID, 'menu_description');
+                }
+            }
+        
+        $buckets=self::apply_exclusions($buckets,$options);
+        return $buckets['menu'] ?? array();
+    }
+
     public static function collect($options = array())
+    {
+        $all = array();
+        foreach (self::batches($options) as $batch) {
+            foreach ($batch as $type => $items) {
+                foreach ($items as $key => $item) {
+                    $all[$type][$key] = $item;
+                }
+            }
+        }
+        return $all;
+    }
+
+    public static function batches($options = array(), $resume = array())
     {
         $selected = self::selection($options);
         $buckets = array();
@@ -139,35 +166,54 @@ final class AITMT_Scanner
             }
         }
 
+        $seek = isset($post_types[$resume['type'] ?? '']) ? $resume['type'] : '';
         foreach (array_keys($post_types) as $post_type) {
-            $ids = get_posts(array(
-                'post_type' => $post_type,
-                'post_status' => 'publish',
-                'numberposts' => -1,
-                'fields' => 'ids',
-                'orderby' => 'ID',
-                'order' => 'ASC',
-                'no_found_rows' => true,
-                'suppress_filters' => false,
-            ));
-            foreach ($ids as $post_id) {
-                foreach (self::collect_post($post_id, $options) as $source_type => $items) {
-                    if (!isset($buckets[$source_type])) {
-                        $buckets[$source_type] = array();
-                    }
-                    $buckets[$source_type] = array_replace($buckets[$source_type], $items);
-                }
+            if ('' !== $seek && $seek !== $post_type) {
+                continue;
             }
+            $after = $seek ? absint($resume['after'] ?? 0) : 0;
+            $seek = '';
+            $where = static function ($sql, $query) {
+                global $wpdb;
+                $cursor = absint($query->get('aitmt_after_id'));
+                return $cursor ? $sql . $wpdb->prepare(" AND {$wpdb->posts}.ID > %d", $cursor) : $sql;
+            };
+            do {
+                add_filter('posts_where', $where, 10, 2);
+                try {
+                    $ids = get_posts(array(
+                        'post_type' => $post_type, 'post_status' => 'publish',
+                        'numberposts' => 50, 'fields' => 'ids', 'orderby' => 'ID',
+                        'order' => 'ASC', 'no_found_rows' => true, 'suppress_filters' => false,
+                        'aitmt_after_id' => $after,
+                    ));
+                } finally {
+                    remove_filter('posts_where', $where, 10);
+                }
+                $previous = $after;
+                if ($ids) {
+                    _prime_post_caches($ids, false, true);
+                }
+                foreach ($ids as $post_id) {
+                    if ((int) $post_id <= $previous) {
+                        continue;
+                    }
+                    $after = max($after, (int) $post_id);
+                    foreach (self::collect_post($post_id, $options) as $type => $items) {
+                        foreach ($items as $key => $item) {
+                            $buckets[$type][$key] = $item;
+                        }
+                    }
+                }
+                if ($buckets) {
+                    yield $post_type . ':' . $previous => self::apply_exclusions($buckets, $options);
+                    $buckets = array();
+                }
+            } while ($after > $previous && count($ids) >= 50);
         }
 
         if ('1' === $selected['menus']) {
-            foreach (wp_get_nav_menus() as $menu) {
-                foreach (wp_get_nav_menu_items($menu->term_id, array('post_status' => 'publish')) ?: array() as $item) {
-                    aitmt_fallback_add_scan_source_text($buckets, 'menu', $item->title, $item->ID, 'menu_title');
-                    aitmt_fallback_add_scan_source_text($buckets, 'menu', $item->attr_title, $item->ID, 'menu_attr_title');
-                    aitmt_fallback_add_scan_source_text($buckets, 'menu', $item->description, $item->ID, 'menu_description');
-                }
-            }
+            $buckets['menu']=self::menu_items($options);
         }
 
         if ('1' === $selected['widgets']) {
@@ -189,19 +235,29 @@ final class AITMT_Scanner
             }
         }
 
+        if ($buckets) {
+            yield self::apply_exclusions($buckets, $options);
+        }
         if ('1' === $selected['taxonomies']) {
             foreach (get_taxonomies(array('public' => true), 'names') as $taxonomy) {
-                foreach (get_terms(array('taxonomy' => $taxonomy, 'hide_empty' => false)) as $term) {
-                    if (is_wp_error($term)) {
-                        continue;
+                $offset = 0;
+                do {
+                    $terms = get_terms(array('taxonomy' => $taxonomy, 'hide_empty' => false,
+                        'number' => 100, 'offset' => $offset, 'orderby' => 'term_id',
+                        'order' => 'ASC', 'hierarchical' => false));
+                    if (is_wp_error($terms) || !$terms) {
+                        break;
                     }
-                    aitmt_fallback_add_scan_source_text($buckets, 'taxonomy', $term->name, $term->term_id, 'term_name');
-                    aitmt_fallback_add_scan_source_html($buckets, 'taxonomy', $term->description, $term->term_id, 'term_description');
-                }
+                    $offset += count($terms);
+                    $buckets = array();
+                    foreach ($terms as $term) {
+                        aitmt_fallback_add_scan_source_text($buckets, 'taxonomy', $term->name, $term->term_id, 'term_name');
+                        aitmt_fallback_add_scan_source_html($buckets, 'taxonomy', $term->description, $term->term_id, 'term_description');
+                    }
+                    yield self::apply_exclusions($buckets, $options);
+                } while (count($terms) >= 100);
             }
         }
-
-        return self::apply_exclusions($buckets, $options);
     }
 
     private static function collect_meta(&$buckets, $post_id, $selected)
@@ -309,12 +365,49 @@ final class AITMT_Scanner
             $type = sanitize_key((string) ($element['widgetType'] ?? $element['elType'] ?? 'element'));
             $current = array('id' => $id, 'type' => $type);
             if (!empty($element['settings']) && is_array($element['settings'])) {
-                self::walk_settings($element['settings'], $units, $current, array('settings'));
+                $settings = $element['settings'];
+                if ('form' === $type) {
+                    $settings = self::visible_form_settings($settings);
+                }
+                self::walk_settings($settings, $units, $current, array('settings'));
             }
             if (!empty($element['elements']) && is_array($element['elements'])) {
                 self::walk_elements($element['elements'], $units, $current);
             }
         }
+    }
+
+    /** Read authored labels only. Never include defaults, recipients, actions, submitted values or hidden fields. */
+    private static function visible_form_settings($settings)
+    {
+        $visible = array();
+        foreach (array('step_next_label','step_previous_label','step_next_button','step_previous_button') as $k) {
+            if (isset($settings[$k]) && is_string($settings[$k])) { $visible[$k.'_text']=$settings[$k]; }
+        }
+        if (isset($settings['button_text']) && is_string($settings['button_text'])) {
+            $visible['button_text']=$settings['button_text'];
+        }
+        foreach ((array)($settings['form_fields'] ?? array()) as $key=>$field) {
+            if (!is_array($field)) { continue; }
+            $kind=$field['field_type'] ?? 'text';
+            if ('html'===$kind && is_string($field['field_html']??null)) {
+                $visible['form_fields'][$key]=array('html'=>$field['field_html']);
+                continue;
+            }
+            if (!in_array($kind,array('text','email','tel','url','textarea','select','radio','checkbox','acceptance','number','date','time','upload','search','step'),true)) { continue; }
+            $copy=array();
+            foreach (array('_id','field_label','placeholder','field_placeholder','acceptance_text','step_next_label','step_previous_label') as $name) {
+                if (isset($field[$name]) && is_string($field[$name])) { $copy[$name]=$field[$name]; }
+            }
+            if (in_array($kind,array('select','radio','checkbox'),true) && is_string($field['field_options']??null)) {
+                foreach (preg_split('/\R/u',$field['field_options']) as $i=>$line) {
+                    $label=trim(explode('|',$line,2)[0]);
+                    if (''!==$label) { $copy['choices'][$i]=array('label'=>$label); }
+                }
+            }
+            $visible['form_fields'][$key]=$copy;
+        }
+        return $visible;
     }
 
     private static function walk_settings($value, &$units, $context, $path, $depth = 0)
@@ -364,7 +457,7 @@ final class AITMT_Scanner
             'title', 'text', 'editor', 'content', 'description', 'subtitle', 'heading', 'subheading',
             'caption', 'alt', 'label', 'placeholder', 'button_text', 'link_text', 'tab_title',
             'accordion_title', 'item_title', 'testimonial_content', 'name', 'period', 'currency',
-            'price', 'submit_text', 'field_label', 'field_placeholder', 'option', 'html',
+            'price', 'additional_info', 'prefix', 'suffix', 'submit_text', 'field_label', 'field_placeholder', 'option', 'html',
         );
         if (in_array($field, $allowed, true)) {
             return true;
@@ -382,6 +475,9 @@ final class AITMT_Scanner
             return aitmt_fallback_is_translatable_text($value) ? array(aitmt_fallback_normalize_text($value)) : array();
         }
 
+        if (class_exists('DOMDocument')) {
+            return AITMT_Page_Wizard::body_strings($value,0);
+        }
         $clean = preg_replace('#<(script|style|svg)[^>]*>.*?</\1>#is', ' ', $value);
         $clean = preg_replace('#<br\s*/?>|</(?:p|div|li|h[1-6]|td|th|blockquote|figcaption)>#i', "\n", (string) $clean);
         $clean = wp_strip_all_tags((string) $clean);
@@ -400,7 +496,7 @@ final class AITMT_Scanner
     {
         $post_id = absint($post_id);
         $post = get_post($post_id);
-        if (!self::is_published($post)) {
+        if (!self::is_published($post) || AITMT_Public_Coverage::private_post($post)) {
             return array();
         }
 
@@ -410,6 +506,7 @@ final class AITMT_Scanner
         if (self::object_excluded($source_type, $post_id, $options)) {
             return array();
         }
+        if ('elementor_library'===$post_type && AITMT_Start::guided_scan() && AITMT_Popups::allowed($post_id,$options)) { return array(); }
         $include_base = self::source_enabled_for_post_type($post_type, $selected);
         $include_elementor = ('page' === $post_type && '1' === ($selected['elementor_pages'] ?? '0'))
             || (in_array($post_type, array('elementor_library', 'sectionbuilder', 'litho-mega-menu'), true) && $include_base);
@@ -458,6 +555,21 @@ final class AITMT_Scanner
     {
         $id = absint($row['object_id'] ?? 0);
         $type = (string) ($row['source_type'] ?? '');
+        if ('elementor_popup'===$type) {
+            if (!isset($manifest['popups'][$id])) { $manifest['popups'][$id]=AITMT_Popups::units($id,$options); }
+            return isset($manifest['popups'][$id][$row['source_hash'].'|'.self::context_key($type,$id,$row['field_key'])]);
+        }
+        if ($id && 'elementor'===$type && preg_match('/^linked:([0-9]+):/',(string)($row['field_key']??''),$m)) {
+            $doc=absint($m[1]);
+            if (!isset($manifest['linked'][$id][$doc])) {
+                $manifest['linked'][$id][$doc]=AITMT_Front_Run::linked_units($id,$doc,$options);
+            }
+            return isset($manifest['linked'][$id][$doc][$row['source_hash'].'|'.self::context_key($type,$id,$row['field_key'])]);
+        }
+        if ($id && 'menu'===$type) {
+            if (!isset($manifest['menu'])) { $manifest['menu']=self::menu_items($options); }
+            return isset($manifest['menu'][$row['source_hash'].'|'.self::context_key($type,$id,$row['field_key'])]);
+        }
         if (!$id || in_array($type, array('page_load', 'runtime', 'frontend_editor', 'manual', 'import', 'provider', 'shortcode', 'menu', 'taxonomy', 'widget'), true)) {
             return true;
         }
@@ -472,8 +584,12 @@ final class AITMT_Scanner
     {
         $row = is_array($row) ? $row : array();
         $source_type = aitmt_fallback_normalize_source_type($row['source_type'] ?? '');
-        if ('' === $source_type) {
+        if ('' === $source_type || aitmt_fallback_source_type_is_excluded($source_type)) {
             return false;
+        }
+        if ('elementor_popup'===$source_type) {
+            $id=absint($row['object_id']??0);
+            return AITMT_Popups::allowed($id,$options) && !self::is_excluded($source_type,$id,$row['field_key']??'',$options);
         }
         if ('system_catalog' === $source_type) {
             return AITMT_System_Labels::queue_row_approved($row);
@@ -509,7 +625,7 @@ final class AITMT_Scanner
         $object_id = absint($row['object_id'] ?? 0);
         if ($object_id > 0 && !in_array($source_type, array('menu', 'taxonomy'), true)) {
             $post = get_post($object_id);
-            if (!self::is_published($post)) {
+            if (!self::is_published($post) || AITMT_Public_Coverage::private_post($post)) {
                 return false;
             }
         }
@@ -674,7 +790,7 @@ final class AITMT_Scanner
                 $legacy_field = substr(sanitize_key($row['field_key']), 0, 120);
                 $ids = $wpdb->get_col($wpdb->prepare(
                     "SELECT id FROM {$table} WHERE source_type = %s AND object_id = %d AND field_key IN (%s, %s)
-                    AND source_language = %s AND context = 'html' AND status = 'queued' AND translated_text = ''
+                    AND source_language = %s AND context = 'html' AND status IN ('queued','awaiting_review') AND translated_text = ''
                     AND provider NOT IN ('manual', 'import') ORDER BY id LIMIT %d",
                     $row['source_type'], $row['object_id'], $field, $legacy_field,
                     aitmt_fallback_source_language(), 1000 - $removed
@@ -683,7 +799,7 @@ final class AITMT_Scanner
                     return new WP_Error('aitmt_queue_remove', __('Queue removal failed. No saved translations were removed.', 'ait-multilingual-translate'));
                 }
                 foreach ($ids as $id) {
-                    $result = $wpdb->delete($table, array('id' => absint($id), 'status' => 'queued', 'translated_text' => ''), array('%d', '%s', '%s'));
+                    $result = $wpdb->query($wpdb->prepare("DELETE FROM {$table} WHERE id = %d AND status IN ('queued','awaiting_review') AND translated_text = '' AND provider NOT IN ('manual','import')", $id));
                     if (false === $result) {
                         return new WP_Error('aitmt_queue_remove', __('Queue removal failed. No saved translations were removed.', 'ait-multilingual-translate'));
                     }
@@ -720,9 +836,18 @@ final class AITMT_Scanner
         $options = get_option('aitmt_options', array());
         $keys = array_fill_keys($keys, true);
         // Resolve submitted identities against the current source manifest, never client-supplied SQL or text.
-        $rows = array_filter(self::preview($options, 0), static function ($row) use ($keys) {
-            return isset($keys[$row['context_key']]);
-        });
+        $rows = array();
+        foreach (self::preview_batches($options) as $batch) {
+            foreach ($batch as $row) {
+                if (isset($keys[$row['context_key']])) {
+                    $rows[] = $row;
+                    unset($keys[$row['context_key']]);
+                }
+            }
+            if (!$keys) {
+                break;
+            }
+        }
         if ('remove' === $operation) {
             $result = self::remove_queued_units($rows);
             /* translators: %d: number of deleted empty queued jobs. */
@@ -732,7 +857,7 @@ final class AITMT_Scanner
             $message = __('Scanner exclusions saved. Existing translations were preserved. Object exclusions override individual field includes.', 'ait-multilingual-translate');
         }
         update_option('aitmt_scanner_sources_notice', $message, false);
-        wp_safe_redirect(wp_get_referer() ?: admin_url('admin.php?page=ait-multilingual-translate-scanner'));
+        wp_safe_redirect(preg_replace('/#.*$/','',wp_get_referer() ?: admin_url('admin.php?page=ait-multilingual-translate-scanner')).'#aitmt-preview');
         exit;
     }
 
@@ -773,10 +898,31 @@ final class AITMT_Scanner
     public static function preview($options = array(), $limit = 200)
     {
         $rows = array();
-        $preview_options = is_array($options) ? $options : array();
-        $preview_options['scanner_exclusions'] = array();
-        $preview_options['scanner_object_exclusions'] = array();
-        foreach (self::collect($preview_options) as $source_type => $items) {
+        foreach (self::preview_batches($options) as $batch) {
+            foreach ($batch as $row) {
+                $rows[] = $row;
+                if ($limit > 0 && count($rows) >= $limit) {
+                    return $rows;
+                }
+            }
+        }
+        return $rows;
+    }
+
+    private static function preview_batches($options, $resume = array())
+    {
+        $raw = is_array($options) ? $options : array();
+        $raw['scanner_exclusions'] = array();
+        $raw['scanner_object_exclusions'] = array();
+        foreach (self::batches($raw, $resume) as $position => $buckets) {
+            yield $position => self::preview_rows($options, $buckets);
+        }
+    }
+
+    private static function preview_rows($options, $buckets)
+    {
+        $rows = array();
+        foreach ($buckets as $source_type => $items) {
             foreach ($items as $item) {
                 $rows[] = array(
                     'source_type' => $source_type,
@@ -791,9 +937,7 @@ final class AITMT_Scanner
                     'object_key' => self::object_key($source_type, absint($item['object_id'] ?? 0)),
                     'object_excluded' => self::object_excluded($source_type, absint($item['object_id'] ?? 0), $options),
                 );
-                if ($limit > 0 && count($rows) >= $limit) {
-                    break 2;
-                }
+
             }
         }
         $statuses = self::translation_statuses($rows);
@@ -819,7 +963,7 @@ final class AITMT_Scanner
         $targets = array_values(array_diff(aitmt_fallback_enabled_languages(), array(aitmt_fallback_source_language())));
         $counts = array_fill_keys(array_keys($texts), 0);
         foreach ($targets as $target) {
-            $existing = aitmt_fallback_get_existing_translations(array_values($texts), aitmt_fallback_source_language(), $target, true, true);
+            $existing = aitmt_fallback_get_existing_translations($texts, aitmt_fallback_source_language(), $target, true, false);
             foreach (array_keys($existing) as $hash) {
                 if (isset($counts[$hash])) {
                     $counts[$hash]++;
@@ -871,6 +1015,7 @@ final class AITMT_Scanner
             'missing' => __('Missing', 'ait-multilingual-translate'),
             'partial' => __('Partial', 'ait-multilingual-translate'),
             'complete' => __('Complete', 'ait-multilingual-translate'),
+            'awaiting_review' => __('Awaiting approval', 'ait-multilingual-translate'),
             'queued' => __('Queued', 'ait-multilingual-translate'),
             'processing' => __('Processing', 'ait-multilingual-translate'),
             'failed' => __('Failed', 'ait-multilingual-translate'),
@@ -964,30 +1109,64 @@ final class AITMT_Scanner
         $options['scanner_sources'] = self::sanitize($raw);
         update_option('aitmt_options', $options, false);
         update_option('aitmt_scanner_sources_notice', __('Scanner source selection saved.', 'ait-multilingual-translate'), false);
-        wp_safe_redirect(admin_url('admin.php?page=ait-multilingual-translate-scanner'));
+        wp_safe_redirect(admin_url('admin.php?page=ait-multilingual-translate-scanner#aitmt-scanner-sources'));
         exit;
     }
 
     public static function render_ui($options = array())
     {
         $selected = self::selection($options);
-        $preview_rows = self::preview($options, 0);
-        $preview_source_types = array_values(array_unique(array_map(static function ($row) {
-            return sanitize_key((string) ($row['source_type'] ?? ''));
-        }, $preview_rows)));
-        sort($preview_source_types);
-        $preview_objects = array();
-        foreach ($preview_rows as $row) {
-            $preview_objects[$row['object_key']] = $row['object'] ?: $row['object_key'];
-        }
-        asort($preview_objects);
         $filters = self::preview_filters($_GET);
-        $preview_rows = self::filter_preview_rows($preview_rows, $filters);
-        $total_rows = count($preview_rows);
-        $total_pages = max(1, (int) ceil($total_rows / 100));
-        $preview_page = min($total_pages, max(1, isset($_GET['scanner_page']) ? absint($_GET['scanner_page']) : 1));
-        $preview_rows = array_slice($preview_rows, ($preview_page - 1) * 100, 100);
-        $preview_url = add_query_arg(array_merge(array('page' => 'ait-multilingual-translate-scanner'), $filters), admin_url('admin.php'));
+        $size = absint($_GET['scanner_size'] ?? 10);
+        $size = in_array($size, array(10,20,50,100), true) ? $size : 10;
+        $preview_page = max(1, isset($_GET['scanner_page']) ? absint($_GET['scanner_page']) : 1);
+        // Keep bounded page bookmarks per administrator. No source text or credentials are cached.
+        $cursor_key = 'aitmt_preview_cursor_' . get_current_user_id();
+        $scope = wp_hash(wp_json_encode(array($selected, $filters, $size, $options['scanner_exclusions'] ?? array(),
+            $options['scanner_object_exclusions'] ?? array(), aitmt_fallback_enabled_languages(),
+            aitmt_fallback_source_language(), get_lastpostmodified('gmt'))));
+        $positions = get_transient($cursor_key);
+        if (!is_array($positions) || ($positions['scope'] ?? '') !== $scope || 1 === $preview_page) {
+            $positions = array('scope' => $scope, 'pages' => array());
+        }
+        $resume = $positions['pages'][$preview_page] ?? array();
+        $skip = $resume ? $resume['skip'] : ($preview_page - 1) * $size;
+        $preview_rows = array();
+        $more = false;
+        $preview_source_types = array_merge(array_values(get_post_types(array('public' => true), 'names')),
+            array('menu','widget','taxonomy','elementor','elementor_library','sectionbuilder','litho-mega-menu','seo','image','custom_field','page_meta','post_meta','product_meta','product_attribute'));
+        $preview_objects = array();
+        foreach (self::preview_batches($options, $resume) as $position => $batch) {
+            foreach (self::filter_preview_rows($batch, $filters) as $index => $row) {
+                if ($skip > 0) {
+                    --$skip;
+                    continue;
+                }
+                if (count($preview_rows) >= $size) {
+                    $more = true;
+                    if (is_string($position) && false !== strpos($position, ':')) {
+                        list($type, $after) = explode(':', $position, 2);
+                        $positions['pages'][$preview_page + 1] = array('type' => $type, 'after' => (int) $after, 'skip' => $index);
+                        $positions['pages'] = array_slice($positions['pages'], -20, null, true);
+                        set_transient($cursor_key, $positions, 10 * MINUTE_IN_SECONDS);
+                    }
+                    break 2;
+                }
+                $preview_rows[] = $row;
+                $preview_objects[$row['object_key']] = $row['object'] ?: $row['object_key'];
+                $preview_source_types[] = $row['source_type'];
+            }
+        }
+        if ($filters['scanner_object'] && !isset($preview_objects[$filters['scanner_object']])) {
+            $preview_objects[$filters['scanner_object']] = $filters['scanner_object'];
+        }
+        if ($filters['scanner_source']) {
+            $preview_source_types[] = $filters['scanner_source'];
+        }
+        $preview_source_types = array_unique($preview_source_types);
+        sort($preview_source_types);
+        asort($preview_objects);
+        $preview_url = add_query_arg(array_merge(array('page' => 'ait-multilingual-translate-scanner', 'scanner_size' => $size), $filters), admin_url('admin.php'));
         $notice = get_option('aitmt_scanner_sources_notice', '');
         if ('' !== $notice) {
             delete_option('aitmt_scanner_sources_notice');
@@ -1010,12 +1189,15 @@ final class AITMT_Scanner
                 <?php foreach ($groups as $classification => $heading) : ?>
                     <?php $items = array_filter(self::catalog(), static function ($item) use ($classification) { return $classification === $item['classification']; }); ?>
                     <?php if (empty($items)) { continue; } ?>
-                    <h3><?php echo esc_html($heading); ?></h3>
+                    <?php $keys = array_column($items,'key');
+                    $on = count(array_filter(array_intersect_key($selected,array_flip($keys)))); ?>
+                    <details class="ax-fold ax-source">
+                    <summary><?php echo esc_html($heading.' · '.$on.' / '.count($items)); ?></summary>
                     <table class="widefat striped">
                         <tbody>
                         <?php foreach ($items as $item) : ?>
                             <tr>
-                                <td style="width:36px"><input type="checkbox" name="scanner_sources[<?php echo esc_attr($item['key']); ?>]" value="1" <?php checked('1', $selected[$item['key']] ?? '0'); ?>></td>
+                                <td style="width:36px"><input type="checkbox" aria-label="<?php echo esc_attr($item['label']); ?>" name="scanner_sources[<?php echo esc_attr($item['key']); ?>]" value="1" <?php checked('1', $selected[$item['key']] ?? '0'); ?>></td>
                                 <td><strong><?php echo esc_html($item['label']); ?></strong><p class="description"><?php echo esc_html($item['description']); ?></p></td>
                                 <td style="width:170px"><span class="aitmt-status-pill"><?php echo esc_html(self::classification_label($item['classification'])); ?></span></td>
                                 <td style="width:120px"><?php echo esc_html(number_format_i18n($item['count'])); ?></td>
@@ -1023,11 +1205,12 @@ final class AITMT_Scanner
                         <?php endforeach; ?>
                         </tbody>
                     </table>
+                    </details>
                 <?php endforeach; ?>
                 <?php submit_button(__('Save Scanner Sources', 'ait-multilingual-translate'), 'primary', 'submit', false); ?>
             </form>
         </details>
-        <details class="aitmt-export-import" id="aitmt-preview" <?php if (isset($_GET['scanner_usage']) || isset($_GET['scanner_page'])) { echo 'open'; } ?>>
+        <details class="aitmt-export-import" id="aitmt-preview" <?php if (isset($_GET['scanner_usage']) || isset($_GET['scanner_page']) || isset($_GET['scanner_inclusion'])) { echo 'open'; } ?>>
             <summary><strong><?php esc_html_e('Scanner Preview', 'ait-multilingual-translate'); ?></strong></summary>
             <p class="description"><?php esc_html_e('Preview is generated locally. No provider request is made.', 'ait-multilingual-translate'); ?></p>
             <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" class="aitmt-scanner-preview-filters" data-aitmt-preview-filters>
@@ -1074,7 +1257,12 @@ final class AITMT_Scanner
                 <label><?php esc_html_e('Page / field / text', 'ait-multilingual-translate'); ?>
                     <input type="search" name="scanner_search" value="<?php echo esc_attr($filters['scanner_search']); ?>" data-aitmt-preview-search placeholder="<?php echo esc_attr__('Filter preview...', 'ait-multilingual-translate'); ?>">
                 </label>
+                <label><?php echo esc_html(AITMT_Start::t('Rows','Строк на странице','სტრიქონები')); ?>
+                    <select name="scanner_size"><?php foreach (array(10,20,50,100) as $num) : ?>
+                        <option <?php selected($size,$num); ?>><?php echo intval($num); ?></option>
+                    <?php endforeach; ?></select></label>
                 <button class="button" type="submit"><?php esc_html_e('Filter', 'ait-multilingual-translate'); ?></button>
+                <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=ait-multilingual-translate-scanner#aitmt-preview')); ?>"><?php echo esc_html(AITMT_Start::t('Reset filters','Сбросить фильтры','ფილტრების გასუფთავება')); ?></a>
             </form>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-aitmt-preview-management data-remove-confirm="<?php echo esc_attr__('Remove selected queued jobs? Saved translations will be preserved. A future scan may queue these fields again.', 'ait-multilingual-translate'); ?>">
                 <input type="hidden" name="action" value="aitmt_manage_scanner_preview">
@@ -1088,41 +1276,23 @@ final class AITMT_Scanner
                         <option value="include"><?php esc_html_e('Include selected again', 'ait-multilingual-translate'); ?></option>
                     </select>
                     <button class="button" name="preview_action" value="bulk"><?php esc_html_e('Apply', 'ait-multilingual-translate'); ?></button>
-                    <span><?php /* translators: 1: matching unit count, 2: current page, 3: total pages. */ echo esc_html(sprintf(__('%1$d units; page %2$d of %3$d', 'ait-multilingual-translate'), $total_rows, $preview_page, $total_pages)); ?></span>
+                    <span><?php /* translators: 1: page, 2: number of rows. */ echo esc_html(sprintf(__('Page %1$d · %2$d rows shown', 'ait-multilingual-translate'), $preview_page, count($preview_rows))); ?></span>
                 </div>
-                <div style="overflow:auto;max-height:520px">
+                <div class="ax-table">
                 <table class="widefat striped">
                     <thead><tr>
-                        <th><?php esc_html_e('Select', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Location', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Usage', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Source Type', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Object', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Widget / Field', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Original', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Translation Status', 'ait-multilingual-translate'); ?></th>
-                        <th><?php esc_html_e('Actions', 'ait-multilingual-translate'); ?></th>
-                    </tr></thead>
+                        <th><?php esc_html_e('Select', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Original', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Location', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Characters', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Translation Status', 'ait-multilingual-translate'); ?></th><th><?php esc_html_e('Actions', 'ait-multilingual-translate'); ?></th></tr></thead>
                     <tbody>
                     <?php foreach ($preview_rows as $row) : ?>
                         <tr data-aitmt-preview-row data-classification="<?php echo esc_attr($row['classification']); ?>" data-source-type="<?php echo esc_attr($row['source_type']); ?>" data-status="<?php echo esc_attr($row['translation_status_key']); ?>" data-search="<?php echo esc_attr(strtolower($row['object'] . ' ' . $row['field_key'] . ' ' . $row['text'])); ?>">
-                            <td><input type="checkbox" name="preview_selected[]" value="<?php echo esc_attr($row['context_key']); ?>" aria-label="<?php echo esc_attr__('Select', 'ait-multilingual-translate'); ?>"></td>
-                            <td><a href="<?php echo esc_url(self::object_edit_url($row)); ?>"><?php esc_html_e('Open Source Object', 'ait-multilingual-translate'); ?></a><br><?php echo esc_html($row['included'] ? __('Included', 'ait-multilingual-translate') : __('Excluded', 'ait-multilingual-translate')); ?></td>
-                            <td><?php echo esc_html(self::classification_label($row['classification'])); ?></td>
-                            <td><code><?php echo esc_html($row['source_type']); ?></code></td>
-                            <td><?php echo esc_html($row['object']); ?></td>
-                            <td><code><?php echo esc_html($row['field_key']); ?></code></td>
-                            <td><?php echo esc_html($row['text']); ?></td>
-                            <td><?php echo esc_html(number_format_i18n($row['characters'])); ?></td>
-                            <td><?php echo esc_html($row['translation_status']); ?></td>
+                            <td><input type="checkbox" name="preview_selected[]" value="<?php echo esc_attr($row['context_key']); ?>" aria-label="<?php echo esc_attr__('Select', 'ait-multilingual-translate'); ?>"></td><td><?php echo esc_html($row['text']); ?></td><td><details><summary><code><?php echo esc_html($row['source_type']); ?></code> · <?php echo esc_html(self::classification_label($row['classification'])); ?></summary><a href="<?php echo esc_url(self::object_edit_url($row)); ?>"><?php esc_html_e('Open Source Object', 'ait-multilingual-translate'); ?></a><br><?php echo esc_html($row['included'] ? __('Included', 'ait-multilingual-translate') : __('Excluded', 'ait-multilingual-translate')); ?><br><?php esc_html_e('Object', 'ait-multilingual-translate'); ?> · <?php echo esc_html($row['object']); ?><br><?php esc_html_e('Widget / Field', 'ait-multilingual-translate'); ?> · <code><?php echo esc_html($row['field_key']); ?></code></details></td><td><?php echo esc_html(number_format_i18n($row['characters'])); ?></td><td><?php echo esc_html($row['translation_status']); ?></td>
                             <td class="aitmt-preview-actions">
-                                <button class="button-link" name="preview_action" value="<?php echo esc_attr(($row['included'] ? 'exclude' : 'include') . '|' . $row['context_key']); ?>"><?php echo esc_html($row['included'] ? __('Exclude', 'ait-multilingual-translate') : __('Include again', 'ait-multilingual-translate')); ?></button>
+                                <button class="button-link" name="preview_action" value="<?php echo esc_attr(($row['included'] ? 'exclude' : 'include') . '|' . $row['context_key']); ?>"><?php echo esc_html($row['included'] ? __('Exclude', 'ait-multilingual-translate') : __('Include again', 'ait-multilingual-translate')); ?></button><details><summary><?php echo esc_html(AITMT_Start::t('More','Ещё','სხვა')); ?></summary>
                                 <button class="button-link" name="preview_action" value="<?php echo esc_attr('remove|' . $row['context_key']); ?>"><?php esc_html_e('Remove from queue', 'ait-multilingual-translate'); ?></button>
                                 <?php if ($row['object_id'] > 0) : ?>
                                     <button class="button-link" name="preview_action" value="<?php echo esc_attr(($row['object_excluded'] ? 'include_object' : 'exclude_object') . '|' . $row['context_key']); ?>"><?php echo esc_html($row['object_excluded'] ? __('Include object again', 'ait-multilingual-translate') : __('Exclude entire object', 'ait-multilingual-translate')); ?></button>
                                 <?php endif; ?>
-                            </td>
+                            </details></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -1131,7 +1301,7 @@ final class AITMT_Scanner
             </form>
             <div class="aitmt-actions-row">
                 <?php if ($preview_page > 1) : ?><a class="button" href="<?php echo esc_url(add_query_arg('scanner_page', $preview_page - 1, $preview_url)); ?>"><?php esc_html_e('Previous', 'ait-multilingual-translate'); ?></a><?php endif; ?>
-                <?php if ($preview_page < $total_pages) : ?><a class="button" href="<?php echo esc_url(add_query_arg('scanner_page', $preview_page + 1, $preview_url)); ?>"><?php esc_html_e('Next', 'ait-multilingual-translate'); ?></a><?php endif; ?>
+                <?php if ($more) : ?><a class="button" href="<?php echo esc_url(add_query_arg('scanner_page', $preview_page + 1, $preview_url)); ?>"><?php esc_html_e('Next', 'ait-multilingual-translate'); ?></a><?php endif; ?>
             </div>
         </details>
         <?php

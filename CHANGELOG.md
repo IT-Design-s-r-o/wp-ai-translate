@@ -4,6 +4,139 @@ All notable changes to AIT Multilingual Translate are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.30] - 2026-12-27
+
+* Review unverified popup text by language and reason directly from the coverage report.
+* Confirm an intentionally unchanged translation in the editor. The check only accepts an explicit decision for a specific text and language.
+* Separate the last translation run from the site queue and distinguish unchanged text from drafts.
+* Improve query preparation, translated limit labels and output escaping.
+
+## [0.4.29] - Test build
+
+* Make Basic and Advanced views distinct across Settings. Remember the view per user in the browser and warn about unsaved configuration only while a real change exists.
+* Keep the scope selector above report details, group examples and show job counts by language. Return to the same focused selection when editing an estimate.
+* Explain a daily character shortfall and offer a second Google preview for the same jobs with a temporary daily limit. No dispatch until confirmed. Preserve all other limits and the approved character ceiling.
+
+## [0.4.28] - Test build
+
+* Separate public results, translation settings, archive and queue controls. Show verifiable page, language and popup totals with reasons for unconfirmed occurrences. Remove the second archive percentage.
+* Estimate static homepage gaps and eligible published Elementor popups together without adding unrelated page jobs. Keep separate popup and checked-page estimates and confirmation.
+* On popup open, recheck previously missing labels against published translations for that template. Never send form values to the translation provider.
+
+## [0.4.27] - Test build
+
+* Count each distinct embedded popup text once per template and language. Report conflicting copies and show page results without dialogs.
+* Exclude and restore pages from Overview. Estimate only missing eligible texts or only published Elementor dialogs before approving a run.
+* Match additional form controls and popup wrappers, preserve submitted values and retry saved-text lookups after an interrupted dialog request.
+* Request a fresh suggestion for a published machine translation. Keep the existing translation until the editor saves the change.
+
+## [0.4.26] - Test build
+
+* Show automatic public checks in progress, with separate page and language counts. Let the administrator stop or repeat the check.
+* Restore the control after 30 seconds without a response to a single check step. Ignore late replies from interrupted checks.
+
+## [0.4.25] - Test build
+
+* Check public translations and discover linked Elementor widgets with individual scanner exclusions enabled. Keep private content, excluded units and unverified HTML out of the translation request.
+* Separate the homepage breakdown, overall catalog, site queue and current estimate. Require a fresh estimate for unconfirmed plans carried over from earlier versions.
+* Navigate the scanner by task, choose 10–100 rows per page and expand individual reports. Group budget settings without removing controls.
+
+## [0.4.24] - Test build
+
+* Check selected public pages and language versions without calling a translation provider. Compare each eligible HTML occurrence with its published translation and inspect unmatched examples. Historical totals are separate.
+* Include published Elementor popups when estimating a homepage or site run. Reuse saved translations in embedded and dynamically inserted dialogs. Keep form submissions, field values and delivery settings out of translation.
+* Display the approved run limits and distinguish exhausted volume from provider setup errors. Recalculate pending jobs separately before approving more work.
+
+## [0.4.23] - Test build
+
+* Choose content, languages, provider and limits in Overview. Preview the volume per language, then confirm to send texts. The advanced wizard and translation tools remain available.
+* Restrict guided runs to eligible jobs found in that scan. Earlier work stays in the queue. Show progress for this run separately from the site's language totals.
+* Count retries against the approved character total. Apply a temporary Google or custom limit profile only to the confirmed run. Saved site limits remain unchanged.
+* Avoid starting the plugin UI during plugin uploads. Require a normal admin page visit for the setup redirect.
+
+## [0.4.22] - Test build
+
+* Translate a static homepage and menus with a separate estimate. For Elementor pages the scanner requests a signed anonymous copy from this site to identify linked widgets in enabled template sources. No form submissions are scanned.
+* Read visible Elementor form labels and separate HTML text nodes. Use saved translations from the current site. No website translation pack is included.
+* An open progress tab can help process an approved run between WP-Cron events. Pause and spending limits still apply.
+* Prioritize menus, the configured front page and public page content before template libraries. Fit queued rows to the remaining daily, monthly and per-request character allowance without changing configured limits.
+* Show review reasons for partial responses and identify mixed batches. A new scan can propose replacing invalid machine results on confirmation. Manual translations and imports take precedence.
+* A reviewed rescan can propose a skipped row again when its public source becomes eligible. Approval is still required.
+
+## [0.4.19] - Test build
+
+* Check Georgian machine translations for unexpected writing systems, including short menu labels. Keep questionable saved results editable and use the original text for visitors. Manual edits and imports take priority.
+* Pause the worker on deactivation and preserve queued jobs for an explicit resume.
+* Skip malformed CSV rows and rows with a different declared source or target language. Check the chosen language when importing files without language columns.
+* Keep exact storefront label matching across database engines.
+
+## [0.4.18] - Test build
+
+* Check for missing PHP files and an already loaded copy before loading the engine.
+* Distinguish local daily request limits from character limits, report the current provider batch size and show the email configuration without disclosing the address.
+* Keep automatic limits unchanged. Expose the daily request cap in basic settings. Surface local waits in the log without replacing the last provider error.
+* Replace stale delayed events on explicit resume. Handle scheduler and unsupported language errors using the existing logger.
+
+## [0.4.17] - Public beta
+
+* Upgrade directly from 0.4.8. Versions 0.4.9 through 0.4.16 below describe interim builds.
+* Distinguish MyMemory transport, service, configuration and response errors. Retry temporary background failures with bounded waits. Keep malformed responses out of saved translations.
+* Label previous queue actions separately from live status. Reopen the budget review after an invalid confirmation. Never approve changed work automatically.
+* Preserve event timestamps in redacted logs and record a provider ID and error code for new queue failures. Update the Russian and Georgian interfaces.
+
+## [0.4.16] - MyMemory speed and progress test build
+
+* Added opt-in local MyMemory speed profiles and shorter queue delays within the existing batch and runtime settings.
+* Shared rolling request availability between the page wizard and background work. Retry a local rate-limit wait without sending a duplicate translation request. Respect MyMemory quota pauses.
+* Show an estimated duration for a page and a live queue estimate with the finish time in the site time zone. Flag insufficient local daily or monthly quotas.
+* Added a dismissible review invitation on the AIT overview and a WordPress.org reviews link in the AIT footer. No automatic rating, tracking or external resource is used by this invitation.
+* Existing translations, credentials, global quotas and publication preferences are retained.
+
+## [0.4.15] - Language and queue test build
+
+* Added an administrator-specific AIT language preference, automatic WordPress locale selection and discovery of installed AIT language packs.
+* Added live queue counts, draft and failed-string filters, language homepage links and a rate-limit countdown in the page wizard.
+* Isolate oversize, unchanged and wrong-script MyMemory responses for manual review without stopping the queue. Schedule the next local rate-limit retry from the rolling request window.
+* No change to quotas, provider choice, draft mode or stored translations.
+
+## [0.4.14] - MyMemory test build
+
+* Add opt-in MyMemory public lookup, a keyless connection test and an optional contact address. Keep the active provider unchanged on upgrade.
+* Enforce one plain-text line per request, reject warning payloads and show zero cost in the page wizard.
+* Explain the Gemini region error and fix the stretched clear-key checkbox.
+
+## [0.4.13] - Provider setup and usability test build
+
+* Setup instructions and official documentation beside all 12 provider keys. Provider tests submit only relevant fields.
+* Full-width admin layout, separate WordPress notices, guided setup, searchable request history and improved editor feedback.
+* Support Yandex Translate service account keys with or without a folder ID. Reject incomplete responses. YandexGPT still requires a folder ID.
+
+## [0.4.12] - Page wizard test build
+
+* Select a public page and one language, preview detected strings and existing translations, then estimate selected work with editable rates.
+* Confirm before provider requests or enter translations by hand. Review results as drafts in the existing editor. No database migration or telemetry.
+
+## [0.4.11] - Admin interface test build
+
+* New overview for collected HTML strings and direct links by language and review state.
+* Switch between a focused editor and the complete matrix with the same unsaved edits.
+* Keep the full settings form, debug filters, budget review, import and export, and maintenance.
+* Pause external statistics and one-time pilot snapshots. Existing provider and language options are retained.
+
+## [0.4.10] - Optional pilot statistics and diagnostics
+
+* Add a private pilot for installations with AITMT_STATS_PILOT_KEY configured outside the plugin. No sharing on activation or upgrade.
+* Add separate administrator consent for weekly usage and one-time diagnostics in Debugger. Usage can be stopped and its record deleted.
+* Preserve the existing update observer, email feedback, translation memory and all provider settings.
+
+## [0.4.9] - Translation review and diagnostics | Public Beta Build
+
+* Save only changed matrix cells in batches of 25. Check for conflicts and require explicit publication for drafts. Search translated text and filter drafts or published rows.
+* Hold new manual Scan Site jobs until an administrator approves a matching estimate. Limits presets preserve existing automation. Offer draft mode in setup.
+* Read scanner previews in batches and remember recent page positions. Load admin assets once. Update Russian and Georgian language catalogs.
+* Show local WordPress.org update-check diagnostics and preview the technical report before submitting a bug. No automatic usage reporting.
+* Extend explicit uninstall cleanup for this site. Normal updates and default uninstall preserve plugin data.
+
 ## [0.4.8] - WooCommerce storefront localization | Public Beta Build
 
 - Search local PHP and JavaScript language packs from Scanner and Translation Matrix. Missing plain-text labels can be budgeted and queued from the admin; opening a checkout never schedules translation.

@@ -1,8 +1,19 @@
-﻿# Providers
+# Provider setup and spending limits
+
+Select a service in **Settings → Translation Provider**. Confirm that the content is appropriate for that provider. Check its current terms and processing locations. See [External services](../readme.txt) for data flows and provider links.
+
+- MyMemory can be tested without a key. The optional address and the source text can be included in a request URL. Send public text only.
+- For Google Translate, use credentials for the correct Cloud project. Check billing and usage in the provider console before dispatch. AIT cannot see shared credits.
+- For a model-based provider, review the model and editable rates. Token counts and prices are estimates.
+
+A local request limit and a local character limit can each stop a run. A per-minute ceiling controls speed. A one-run allowance can differ from saved settings. An estimate is not a provider invoice. Retries can use the approved ceiling. Review remaining work before approving another run. Leave automatic processing off until you have verified the first batch.
+
+## Available providers
 
 AIT Multilingual Translate supports:
 
 - OpenAI
+- MyMemory
 - Gemini
 - Grok / xAI
 - Google Translate

@@ -25,30 +25,19 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
 
 try {
-    Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object {
-        $relative = $_.FullName.Substring($root.Length).TrimStart('\', '/')
-        $relativeUnix = $relative -replace '\\', '/'
-
-        if ($relativeUnix -match '(^|/)(\.git|\.github|\.tools|dist|docs|tests|wordpress-org-assets|node_modules|vendor)(/|$)') {
-            return
+    $manifest = Join-Path $root 'runtime-files.txt'
+    foreach ($relative in (Get-Content -LiteralPath $manifest)) {
+        if ($relative -notmatch '^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*$' -or $relative.Split('/') -contains '..') {
+            throw "Unexpected plugin file name: $relative"
         }
-
-        if ($relativeUnix -match '(^|/)(debug\.log|.*\.log|.*\.zip|\.DS_Store|Thumbs\.db|\.gitkeep)$') {
-            return
+        $sourceFile = Join-Path $root $relative
+        if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) {
+            throw "Missing plugin file: $relative"
         }
-
-        if ($relativeUnix -match '(^|/)(\.gitignore|build-.*\.ps1|ROADMAP\.md|.*\.bak|.*\.tmp)$') {
-            return
-        }
-
-        if ($relativeUnix -eq 'SUPPORT.md') {
-            return
-        }
-
         $entryName = $zipRoot + '/' + ($relative -replace '\\', '/')
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $zip,
-            $_.FullName,
+            $sourceFile,
             $entryName,
             [System.IO.Compression.CompressionLevel]::Optimal
         ) | Out-Null

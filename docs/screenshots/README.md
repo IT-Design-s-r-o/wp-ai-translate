@@ -1,4 +1,33 @@
-# Screen guide | 0.4.8 Public Beta Build
+# Screenshots
+
+Local WordPress demo with illustrative content.
+
+### 1. Check live translation coverage for pages and embedded popups.
+
+![Check live translation coverage for pages and embedded popups.](../../wordpress-org-assets/screenshot-1.png)
+
+### 2. Inspect unverified popup text and open the translation editor.
+
+![Inspect unverified popup text and open the translation editor.](../../wordpress-org-assets/screenshot-2.png)
+
+### 3. Choose content, languages, a provider and spending limits.
+
+![Choose content, languages, a provider and spending limits.](../../wordpress-org-assets/screenshot-3.png)
+
+### 4. Review translations side by side and keep a name unchanged when appropriate.
+
+![Review translations side by side and keep a name unchanged when appropriate.](../../wordpress-org-assets/screenshot-4.png)
+
+### 5. Configure the languages of your website.
+
+![Configure the languages of your website.](../../wordpress-org-assets/screenshot-5.png)
+
+### 6. Select a translation service and check its settings.
+
+![Select a translation service and check its settings.](../../wordpress-org-assets/screenshot-6.png)
+
+
+## Previous screen guide | 0.4.8 Public Beta Build
 
 The gallery retains the 0.4.7 demo screens for unchanged workflows. The refreshed Dashboard, Matrix and Scanner show 0.4.8; the catalog, Classic cart and Blocks checkout show its new storefront workflow. No live credentials, provider spending or customer records are illustrated.
 

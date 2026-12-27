@@ -225,9 +225,13 @@ final class AITMT_Storefront {
             global $wpdb;
             if (!aitmt_fallback_translation_table_sql()) { return null; }
             $match = $wpdb->get_row($wpdb->prepare(
-                "SELECT translated_text,status FROM {$wpdb->prefix}aitmt_translations WHERE source_hash IN (%s,%s) AND BINARY source_text = %s AND source_language = %s AND target_language = %s AND context = 'html' AND status IN ('published','manual','import') AND translated_text <> '' ORDER BY id DESC LIMIT 1",
+                "SELECT translated_text,status,source_text FROM {$wpdb->prefix}aitmt_translations WHERE source_hash IN (%s,%s) AND source_text = %s AND source_language = %s AND target_language = %s AND context = 'html' AND status IN ('published','manual','import') AND translated_text <> '' ORDER BY id DESC LIMIT 1",
                 aitmt_fallback_translation_hash($label), aitmt_fallback_legacy_translation_hash($label), $label, $source, $target
             ), ARRAY_A);
+            if ($match && ($match['source_text'] !== $label || AITMT_Quality::reason($match + array('target_language'=>$target)))) {
+                $match = null;
+            }
+            if ($match) { unset($match['source_text']); }
             self::$memory[$key] = $match && strpbrk($match['translated_text'], '<>[]{}%') === false ? array_merge($match,array('source'=>$label)) : null;
         }
         return self::$memory[$key];

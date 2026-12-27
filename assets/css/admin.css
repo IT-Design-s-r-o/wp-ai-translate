@@ -297,7 +297,7 @@
     min-width: 0;
 }
 
-.aitmt-provider-settings-fields input,
+.aitmt-provider-settings-fields input:not([type="checkbox"]),
 .aitmt-provider-settings-fields select,
 .aitmt-provider-test-row select {
     box-sizing: border-box;

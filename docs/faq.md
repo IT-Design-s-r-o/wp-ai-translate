@@ -1,15 +1,17 @@
-# Frequently asked questions
+# Questions about results
 
-**Will AIT download missing storefront translations?** No. Install official [store language packs](store-language-packs.md) separately. In System translations you can review a supported missing label without collecting customer or order fields.
+**Why is my homepage almost complete while the total is low?**
 
-**Why are five strings more than five jobs?** Each eligible source/target pair is separate. One source going to three languages can require three results. Already saved translations can reduce new work.
+Other published pages, including pages outside the navigation, can have their own missing translations. Expand **Pages and exclusions**. Only exclude content that really is out of scope.
 
-**Does a dollar estimate mean I was charged?** No. It is an estimate before credits. A queued character is not a dispatched character. A local reservation protects a limit; an HTTP handoff is not a receipt. Only your provider can confirm billing.
+**Why are saved popup totals higher than checked totals?**
 
-**The preview finished. Why is the site not translated?** Discovery, confirmation of queue additions and authorization to use the provider are separate steps. Check the current review window, then queue status, provider configuration, limits and scheduler.
+Templates can contain conditional text. The public check counts labels found in the returned markup. A cached original, unchanged machine response or a conflicting copy can still need review. Check the popup in the browser as well.
 
-**Why is a word still in English?** Check the actual visitor route, target language, source exclusions, publication status, isolated results and page cache. Some names legitimately remain unchanged. Do not translate the whole site again to diagnose one word.
+**Can I keep an abbreviation unchanged?**
 
-**Can I uninstall and reinstall to fix an upgrade?** Do not uninstall to replace plugin files. Use the [upgrade procedure](installation.md) and keep a database backup.
+Yes, on an eligible published machine match. The decision is shared by all uses of that source text in the selected language. Save it and recheck. Review ambiguous words individually before doing this.
 
-**Should I share Debugger output publicly?** No. Send only the minimum redacted diagnostic information through a trusted support channel. Never attach your database, keys, customer text or site backup to a public issue.
+**Does a finished run mean the queue is empty?**
+
+A run only covers the confirmed selection. Site totals can include unrelated jobs. Use the queue tools to review remaining work.

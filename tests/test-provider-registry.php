@@ -8,6 +8,7 @@
 function aitmt_test_provider_registry() {
 	$required = array(
 		'openai',
+		'mymemory',
 		'gemini',
 		'grok',
 		'google_translate',

@@ -1,0 +1,2 @@
+a23fb98f826e77bc63fb4d9c31f78d1c70ce908ca62a95fa6b534790b7c9d564  ait-multilingual-translate.0.4.30.zip
+d070db7ba4b962ddff55c7f5e0e2cd14b4421a4c4f17b71dd240e91c8eebbba1  AIT-0.4.30-demo.mp4
