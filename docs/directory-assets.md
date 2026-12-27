@@ -1,3 +1,5 @@
-# Directory asset handoff
+# Directory assets
 
-The eleven numbered PNGs under `wordpress-org-assets/` match the captions in `readme.txt`. Screens 9 through 11 cover System translations, Classic Cart and Blocks Checkout. Copy these images, the banners and the icons to the **top-level SVN assets directory**, not to the plugin's runtime assets folder. The additional GitHub images under `docs/screenshots/` are not directory assets. A GitHub release does not update WordPress.org.
+Copy the contents of **wordpress-org-assets** to the top-level SVN **assets** folder. Keep the plugin’s internal **assets** folder inside the plugin. The banner and icon each have standard and high-density PNG files. Match the six numbered screenshots to the order in readme.txt.
+
+Use a local demo site with synthetic content, a clean browser session and no personal details. Review the public preview after deployment. Attach the MP4 to the GitHub release separately.

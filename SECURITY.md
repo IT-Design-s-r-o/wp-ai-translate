@@ -4,8 +4,6 @@
 
 Security reports are accepted for the latest public version of AIT Multilingual Translate.
 
-Current public version: **0.4.0**
-
 ## Reporting a Vulnerability
 
 Please report security issues privately by email:
@@ -30,11 +28,10 @@ AIT Multilingual Translate masks provider API keys in the debugger and redacts s
 
 ## External Services
 
-The plugin sends site text to external translation services only after a site administrator configures a provider API key and starts a provider action, queue run, background translation, or frontend auto-translation request.
+An administrator can send public text through a connection test or translation action, or enable automated processing. MyMemory works without an API key and can receive an optional contact email. Other services may require credentials. Review the external services in readme.txt before enabling automation.
 
 ## Official Links
 
 - Website: https://wp-ai.itdesign.biz/
 - WordPress.org: https://wordpress.org/plugins/ait-multilingual-translate/
-- GitHub: https://github.com/IT-Design-s-r-o/wp-ai-translate
 - License: https://www.gnu.org/licenses/gpl-2.0.html

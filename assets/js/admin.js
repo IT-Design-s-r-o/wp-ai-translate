@@ -22,7 +22,7 @@
                 var code = option.querySelector ? option.querySelector('code') : null;
                 var parts = [
                     option.textContent || '',
-                    input ? input.value : '',
+                    input ? input.value : '', option.dataset.english || '',
                     code ? code.textContent : ''
                 ];
 
@@ -118,7 +118,7 @@
             var cancelButtons = Array.prototype.slice.call(modal.querySelectorAll('[data-aitmt-provider-cancel]'));
 
             title.textContent = (config.modalTitle || 'Provider Pricing Notice') + ': ' + (profile.label || provider);
-            body.textContent = config.modalBody || '';
+            body.textContent = provider === 'mymemory' ? profile.summary : (config.modalBody || '');
             continueButton.textContent = config.continueText || 'Continue';
             cancelButtons.forEach(function (button) {
                 button.textContent = config.cancelText || 'Cancel';
@@ -195,19 +195,27 @@
         var panels = Array.prototype.slice.call(document.querySelectorAll('[data-aitmt-provider-panel]'));
         var testButtons = Array.prototype.slice.call(document.querySelectorAll('[data-aitmt-provider-test]'));
 
+        var all = document.querySelector('[data-ac-all]');
+        if (all && providerSelects.length) {
+            all.parentElement.hidden = false;
+            all.addEventListener('change',function(){showProvider(providerSelects[0].value);});
+        }
         function showProvider(provider) {
+            document.querySelectorAll('[data-ac-safety]').forEach(function (block) {
+                block.hidden = block.dataset.acSafety !== provider;
+            });
             document.querySelectorAll('[data-aitmt-tokens]').forEach(function (item) {
-                item.hidden = provider === 'google_translate';
+                item.hidden = provider === 'google_translate' || provider === 'mymemory';
             });
             document.querySelectorAll('[data-aitmt-tone]').forEach(function (item) {
-                item.hidden = ['google_translate', 'deepl', 'yandex_translate'].indexOf(provider) !== -1;
+                item.hidden = ['google_translate', 'deepl', 'yandex_translate', 'mymemory'].indexOf(provider) !== -1;
             });
             panels.forEach(function (panel) {
                 var selected = panel.getAttribute('data-aitmt-provider-panel') === provider;
                 panel.classList.toggle('is-selected', selected);
-                if (selected) {
-                    panel.open = true;
-                }
+                panel.hidden = !selected && !(all && all.checked);
+                if (selected) panel.open = true;
+                else if (panel.hidden) panel.open = false;
             });
         }
 
@@ -237,7 +245,15 @@
                     return;
                 }
 
-                var body = new window.FormData(form);
+                // Only the tested provider and relevant common options belong in this request.
+                var body = new window.FormData();
+                var fields = panel.querySelectorAll('input[name],select[name]');
+                var common = form.querySelectorAll('[name="aitmt_options[source_language]"],[name="aitmt_options[translation_mode]"],[name="aitmt_options[custom_translation_instruction]"]');
+                Array.from(fields).concat(Array.from(common)).forEach(function (field) {
+                    if (!field.disabled && (field.type !== 'checkbox' && field.type !== 'radio' || field.checked)) {
+                        body.set(field.name,field.value);
+                    }
+                });
                 body.set('action', 'aitmt_test_provider_settings');
                 body.set('nonce', config.providerTestNonce);
                 body.set('provider', provider);
@@ -261,7 +277,7 @@
                         throw new Error(data.message || config.testFailedText || 'Provider test failed.');
                     }
                     if (result) {
-                        result.textContent = data.message + (data.translation ? ' Result: ' + data.translation : '');
+                        result.textContent = data.message + (data.translation ? ' · ' + data.translation : '');
                         result.className = 'aitmt-provider-test-result is-success';
                     }
                 }).catch(function (error) {
@@ -336,24 +352,48 @@
         var wrap = document.querySelector('.aitmt-admin-page');
         var radios = Array.prototype.slice.call(document.querySelectorAll('input[name="aitmt_options[admin_mode]"]'));
 
-        if (!wrap || !radios.length) {
-            return;
-        }
-
-        function applyMode() {
-            var checked = radios.filter(function (radio) {
-                return radio.checked;
-            })[0];
-            var mode = checked && checked.value === 'advanced' ? 'advanced' : 'basic';
-
+        if (!wrap || !wrap.dataset.viewKey) return;
+        var key = wrap.dataset.viewKey;
+        var label = wrap.querySelector('[data-mode-label]');
+        var info = wrap.querySelector('[data-view-info]');
+        var temp = wrap.querySelector('[data-view-temp]');
+        function applyMode(mode) {
             wrap.classList.toggle('aitmt-mode-basic', mode === 'basic');
             wrap.classList.toggle('aitmt-mode-advanced', mode === 'advanced');
+            if (label) label.textContent = label.dataset[mode];
+            radios.forEach(function (radio) {radio.checked = radio.value === mode;});
+            if (mode === 'basic') {
+                var all = wrap.querySelector('[data-ac-all]');
+                if (all && all.checked) { all.checked = false; all.dispatchEvent(new Event('change')); }
+            }
+            wrap.dispatchEvent(new Event('aitmt:view'));
         }
-
+        function remember(mode) {
+            var saved = false;
+            try { localStorage.setItem(key, mode); saved = true; } catch (_) {}
+            if (info) info.hidden = !saved;
+            if (temp) temp.hidden = saved;
+            applyMode(mode);
+        }
+        var mode = wrap.classList.contains('aitmt-mode-advanced') ? 'advanced' : 'basic';
+        try {
+            var pref = localStorage.getItem(key);
+            if (pref === 'basic' || pref === 'advanced') mode = pref;
+            if (info) info.hidden = false;
+        } catch (_) { if (temp) temp.hidden = false; }
         radios.forEach(function (radio) {
-            radio.addEventListener('change', applyMode);
+            radio.name = 'aitmt_view';
+            radio.addEventListener('change', function () {if (radio.checked) remember(radio.value);});
         });
-        applyMode();
+        applyMode(mode);
+        // Reveal the specific advanced setting linked to by a shortcut or a validation error.
+        function reveal(target) {
+            if (radios.length && target && target.closest('.aitmt-advanced-only')) applyMode('advanced');
+        }
+        function revealHash() {reveal(document.getElementById(location.hash.slice(1)));}
+        revealHash();
+        window.addEventListener('hashchange',revealHash);
+        wrap.addEventListener('invalid',function(e){reveal(e.target);},true);
     }
 
     function initScannerPreviewFilters() {
@@ -382,10 +422,12 @@
         var panels = Array.from(document.querySelectorAll('[data-aitmt-pane]'));
         function selectSection() {
             var target = document.getElementById(location.hash.slice(1));
-            if (target && target.tagName === 'DETAILS') { target.open = true; }
+            for (var parent = target; parent; parent = parent.parentElement) {
+                if (parent.tagName === 'DETAILS') { parent.open = true; }
+            }
             if (!tabs.length) { return; }
             var panel = target && target.closest('[data-aitmt-pane]');
-            var key = panel ? panel.dataset.aitmtPane : 'languages';
+            var key = panel ? panel.dataset.aitmtPane : (location.hash === '#aitmt-mode' ? 'advanced' : 'languages');
             panels.forEach(function (el) { el.hidden = el.dataset.aitmtPane !== key; });
             tabs.forEach(function (a) {
                 var current = a.dataset.aitmtTab === key;

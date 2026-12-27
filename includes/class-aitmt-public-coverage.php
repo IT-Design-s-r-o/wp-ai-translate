@@ -15,8 +15,10 @@ final class AITMT_Public_Coverage {
         return (bool) preg_match('~<!--\s*wp:woocommerce/(?:cart|checkout|order-confirmation|my-account)(?:[\s/-])~i', $post->post_content);
     }
 
-    public static function identity($id, $kind, $o) {
-        if (!$id || !empty($o['scanner_exclusions']) || aitmt_fallback_source_type_is_excluded('page_load')) { return false; }
+    public static function identity($id, $kind, $o, $inspect=false) {
+        // Field exclusions apply to individual authored units during read-only inspection.
+        // Unattributed runtime collection and recovery must still fail closed.
+        if (!$id || (!$inspect && !empty($o['scanner_exclusions'])) || aitmt_fallback_source_type_is_excluded('page_load')) { return false; }
         $selection = AITMT_Scanner::selection($o);
         if ($kind === 'term') {
             $term = get_term($id, 'product_cat');
@@ -25,7 +27,7 @@ final class AITMT_Public_Coverage {
         } else {
             $post = get_post($id);
             if (!$post || !in_array($post->post_type,array('page','post','product'),true) || self::private_post($post)
-                || !AITMT_Scanner::source_enabled_for_post_type($post->post_type,$selection) || AITMT_Scanner::object_excluded('page_load',$id,$o)) { return false; }
+                || (!AITMT_Scanner::source_enabled_for_post_type($post->post_type,$selection) && !('page'===$post->post_type && !empty($selection['elementor_pages']))) || AITMT_Scanner::object_excluded('page_load',$id,$o)) { return false; }
             $version = $post->post_modified_gmt;
         }
         $url=self::link($id,$kind);
@@ -38,16 +40,16 @@ final class AITMT_Public_Coverage {
         return array((int)$id, 'public_' . $kind . ':' . substr(hash('sha256',$version),0,16));
     }
 
-    public static function current_origin($o,&$reason=null) {
+    public static function current_origin($o,&$reason=null,$inspect=false) {
         $reason='private_or_excluded_context';
         $keys=array('lang','aitmt_lang');
-        if (self::scan_pair()) { $keys[]='aitmt_scan'; }
+        if (self::scan_pair()) { $keys[]='aitmt_scan'; $keys[]='page_id'; $keys[]='p'; $keys[]='product'; $keys[]='product_cat'; }
         if (is_admin() || wp_doing_ajax() || is_user_logged_in() || is_preview() || is_customize_preview()
             || array_diff(array_keys($_COOKIE),array('aitmt_language','aitmt_wc_proof')) || array_diff(array_keys($_GET),$keys)
             || aitmt_fallback_is_unsafe_page_load_request() || aitmt_fallback_is_woocommerce_private_request()) { return false; }
         if (AITMT_Storefront::native_store_output()) { $reason='localized_storefront_not_source'; return false; }
-        if (is_singular()) { return self::identity(get_queried_object_id(),'post',$o); }
-        if (is_tax('product_cat') && !is_paged() && !is_feed()) {return self::identity(get_queried_object_id(),'term',$o);}
+        if (is_singular()) { return self::identity(get_queried_object_id(),'post',$o,$inspect); }
+        if (is_tax('product_cat') && !is_paged() && !is_feed()) {return self::identity(get_queried_object_id(),'term',$o,$inspect);}
         $reason='unsupported_public_context';
         if (!self::scan_pair() || is_404() || is_feed() || is_search() || is_paged()) {return false;}
         global $wp;
@@ -61,7 +63,7 @@ final class AITMT_Public_Coverage {
             $url=self::link($id,'post');
             if ($url && get_post_type($id)==='page' && untrailingslashit($path)===untrailingslashit(wp_parse_url($url,PHP_URL_PATH))) {
                 $reason='private_or_excluded_context';
-                return self::identity($id,'post',$o);
+                return self::identity($id,'post',$o,$inspect);
             }
         }
         return false;
@@ -77,6 +79,8 @@ final class AITMT_Public_Coverage {
 
     public static function quota_changed($old,$new) {
         $state=get_option('aitmt_worker_state',array());
+        $old = wp_parse_args($old, aitmt_fallback_default_options());
+        $new = wp_parse_args($new, aitmt_fallback_default_options());
         $limits=array('waiting_for_daily_quota'=>array('quota_daily_chars','quota_requests_per_day'),'waiting_for_monthly_quota'=>array('quota_monthly_chars'));
         if(empty($state['started_at']) || !isset($limits[$state['status']??'']) || aitmt_fallback_provider_cooldown_remaining()>0){return;}
         foreach($limits[$state['status']] as $key){
@@ -84,8 +88,8 @@ final class AITMT_Public_Coverage {
             if($was>0 && ($now>$was || $now===0)){
                 // Wake the authorized worker; its atomic reservation still decides admission.
                 set_transient('aitmt_local_quota_wake',array($state['started_at'],$state['status'],$state['retry_at']??0),HOUR_IN_SECONDS);
-                wp_clear_scheduled_hook('aitmt_fallback_worker_event');
-                wp_schedule_single_event(time()+1,'aitmt_fallback_worker_event');break;
+                aitmt_fallback_schedule_worker_now($state);
+                break;
             }
         }
     }
@@ -94,7 +98,7 @@ final class AITMT_Public_Coverage {
         $url = $kind==='term' ? get_term_link((int)$id,'product_cat') : get_permalink($id);
         if (!$url || is_wp_error($url)) { return false; }
         $p=wp_parse_url($url); $h=wp_parse_url(home_url('/'));
-        if (!$p || !in_array($p['scheme'] ?? '',array('http','https'),true) || isset($p['query']) || isset($p['fragment']) || isset($p['user']) || isset($p['pass'])) { return false; }
+        if (!$p || !in_array($p['scheme'] ?? '',array('http','https'),true) || (isset($p['query']) && !preg_match('/^(?:p|page_id)='.absint($id).'$/D',$p['query'])) || isset($p['fragment']) || isset($p['user']) || isset($p['pass'])) { return false; }
         foreach(array('scheme','host','port') as $k){ if (($p[$k] ?? '')!==($h[$k] ?? '')) {return false;} }
         if(preg_match('~/(?:wp-admin|wp-json|wp-login\.php|cart|checkout|my-account|order-pay|order-received)(?:/|$)~i',$p['path'] ?? '')) {return false;}
         return $url;
@@ -113,27 +117,49 @@ final class AITMT_Public_Coverage {
         do_action('litespeed_control_set_nocache','anonymous scanner preview');
         if (!self::scan_pair() || !empty($_COOKIE)) {status_header(403);exit;}
         $nonce = (string) $_SERVER['HTTP_X_AITMT_SCAN'];
-        $origin = self::current_origin(aitmt_fallback_options(),$reason);
-        if (!$origin || aitmt_fallback_current_language() !== aitmt_fallback_source_language()) {
+        $target=aitmt_fallback_current_language();
+        $audit=isset($_SERVER['HTTP_X_AITMT_AUDIT']) && is_string($_SERVER['HTTP_X_AITMT_AUDIT'])
+            && hash_equals(self::proof(array('audit',$target),$nonce),$_SERVER['HTTP_X_AITMT_AUDIT']);
+        $origin=self::current_origin(aitmt_fallback_options(),$reason,$audit);
+        if (!$origin || (!$audit && $target !== aitmt_fallback_source_language())) {
             $reason=$origin?'source_language_mismatch':$reason;
             header('X-AITMT-Scan-Refusal: '.$reason.'.'.self::proof(array('refused',$reason),$nonce));
             status_header(403);exit;
         }
+        if ($audit) { $origin[]=$target; }
         header('X-AITMT-Public-Source: '.self::proof($origin,$nonce));
     }
 
-    public static function fetch($id,$kind,$o,&$reason=null) {
+    public static function fetch($id,$kind,$o,&$reason=null,&$documents=null,$audit_lang='') {
         $reason='private_or_excluded_object';
-        $origin=self::identity($id,$kind,$o); $url=self::link($id,$kind);
+        $documents_only=is_array($documents) && ''===$audit_lang;
+        if ($documents_only) { $audit_lang=aitmt_fallback_source_language(); }
+        $origin=self::identity($id,$kind,$o,''!==$audit_lang); $url=self::link($id,$kind);
+        if (!$origin && aitmt_fallback_source_type_is_excluded('page_load')) { $reason='page_load_disabled'; }
+        elseif (!$origin && !$audit_lang && !empty($o['scanner_exclusions'])) { $reason='field_exclusions'; }
+        elseif (!$origin && AITMT_Scanner::object_excluded($kind==='term'?'taxonomy':'page_load',$id,$o)) { $reason='object_excluded'; }
+        elseif (!$origin && $kind==='post' && self::private_post(get_post($id))) { $reason='private_page'; }
+        elseif (!$origin && $url) {
+            $path=strtolower((string)wp_parse_url($url,PHP_URL_PATH));
+            foreach (preg_split('/\R/',(string)($o['runtime_excluded_paths']??'')) as $pattern) {
+                $pattern=strtolower(trim($pattern));
+                if ($pattern!=='' && strpos($path,$pattern)!==false) { $reason='path_excluded'; break; }
+            }
+        }
         if (!$url) {$reason='ineligible_permalink';}
         if (!$origin || !$url) { return false; }
         $nonce=str_replace('-','',wp_generate_uuid4());
         // Core can provision the signing salt lazily. Resolve it before starting the loopback.
+        $headers=array('X-AITMT-Scan'=>$nonce,'Cache-Control'=>'no-cache','Accept'=>'text/html');
+        if ($audit_lang) {
+            $origin[]=$audit_lang;
+            $headers['X-AITMT-Audit']=self::proof(array('audit',$audit_lang),$nonce);
+        }
         $expected_proof=self::proof($origin,$nonce);
-        $url=add_query_arg(array('lang'=>aitmt_fallback_source_language(),'aitmt_scan'=>$nonce),$url);
+        $url=add_query_arg(array('lang'=>$audit_lang?:aitmt_fallback_source_language(),'aitmt_scan'=>$nonce),$url);
         // A step visits at most two objects. Allow a cold WooCommerce render without retrying the URL.
         $response=wp_safe_remote_get($url,array('timeout'=>12,'redirection'=>0,'limit_response_size'=>524289,'cookies'=>array(),
-            'headers'=>array('X-AITMT-Scan'=>$nonce,'Cache-Control'=>'no-cache','Accept'=>'text/html')));
+            'headers'=>$headers));
         // Classify locally. Transport messages, URLs, response headers and bodies can contain secrets.
         if (is_wp_error($response)) {
             $message=$response->get_error_message(); $reason='http_transport_error';
@@ -164,11 +190,28 @@ final class AITMT_Public_Coverage {
         if (!$html) {$reason='empty_html';return false;}
         if (strlen($html)>524288 || (int)wp_remote_retrieve_header($response,'content-length')>524288) {$reason='html_size_limit';return false;}
         if (!class_exists('DOMDocument')) {$reason='dom_extension_missing';return false;}
+        if ($audit_lang && !$documents_only) { return AITMT_Coverage_Report::parse($html,$o,$reason,$audit_lang===aitmt_fallback_source_language(),$id,$kind); }
         $reason='dom_parse_failed';
         $dom=new DOMDocument();
         if (!@$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html, LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING)) {return false;}
         $body=$dom->getElementsByTagName('body')->item(0);
         if (!$body) {return false;}
+        if (is_array($documents)) {
+            $xpath=new DOMXPath($dom);
+            foreach ($xpath->query('.//*[@data-elementor-id and @data-elementor-type]',$body) as $wrapper) {
+                $doc=absint($wrapper->getAttribute('data-elementor-id'));
+                if (!$doc || $doc===$id) { continue; }
+                if (!isset($documents[$doc]) && count($documents)>=32) { break; }
+                $documents[$doc]=$documents[$doc]??array();
+                foreach ($xpath->query('.//*[@data-id and (@data-widget_type or @data-element_type="widget")]',$wrapper) as $widget) {
+                    $key=sanitize_key($widget->getAttribute('data-id'));
+                    if ($key && strlen($key)<=64) { $documents[$doc][$key]=true; }
+                    if (count($documents[$doc])>=512) { break; }
+                }
+            }
+            $reason='';
+            return array();
+        }
         $texts=array(); $attrs=array(); aitmt_fallback_collect_translation_nodes($body,$texts,$attrs);
         $units=array();
         foreach(array_merge($texts, '1'===($o['translate_attributes']??'0')?$attrs:array()) as $item){
@@ -178,18 +221,18 @@ final class AITMT_Public_Coverage {
     }
 
     // A cursor advances over raw IDs, including rejected objects. No whole-site query.
-    private static function catalog($o,&$cursor,&$excluded) {
-        $types=array_values(array_filter(array('page','post','product'),static function($t)use($o){return AITMT_Scanner::source_enabled_for_post_type($t,AITMT_Scanner::selection($o));}));
+    public static function catalog($o,&$cursor,&$excluded,$inspect=false) {
+        $types=array_values(array_filter(array('page','post','product'),static function($t)use($o){return AITMT_Scanner::source_enabled_for_post_type($t,AITMT_Scanner::selection($o)) || ('page'===$t && !empty(AITMT_Scanner::selection($o)['elementor_pages']));}));
         $list=array();
         if($cursor['kind']==='post'){
             global $wpdb;
             $ids=$types?$wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_status='publish' AND ID>%d AND post_type IN (".implode(',',array_fill(0,count($types),'%s')).") ORDER BY ID LIMIT 40",array_merge(array($cursor['after']),$types))):array();
-            foreach($ids as $id){$cursor['after']=(int)$id;if(self::identity($id,'post',$o)){$list[]=array((int)$id,'post');}else{$excluded++;}}
+            foreach($ids as $id){$cursor['after']=(int)$id;if(self::identity($id,'post',$o,$inspect)){$list[]=array((int)$id,'post');}else{$excluded++;}}
             if(count($ids)<40){$cursor=array('kind'=>'term','after'=>0);}
         }elseif($cursor['kind']==='term'){
             $terms=taxonomy_exists('product_cat') && !empty(AITMT_Scanner::selection($o)['taxonomies']) ? get_terms(array('taxonomy'=>'product_cat','fields'=>'ids','number'=>10,'offset'=>$cursor['after'],'orderby'=>'term_id','order'=>'ASC','hide_empty'=>true)):array();
             if(is_wp_error($terms)){wp_die(esc_html__('Could not enumerate product categories. Retry the preview.','ait-multilingual-translate'));}
-            foreach($terms as $id){if(self::identity($id,'term',$o)){$list[]=array((int)$id,'term');}else{$excluded++;}}
+            foreach($terms as $id){if(self::identity($id,'term',$o,$inspect)){$list[]=array((int)$id,'term');}else{$excluded++;}}
             $cursor['after']+=count($terms);
             if(count($terms)<10){$cursor=null;}
         }
@@ -338,6 +381,9 @@ final class AITMT_Public_Coverage {
     public static function panel($compact=false){
         global $wpdb;
         echo '<section id="aitmt-deep" class="aitmt-work-area"><h2>'.esc_html__('Public HTML scan and recovery','ait-multilingual-translate').'</h2><p>'.esc_html__('An empty queue is not a coverage report. Discovery reads the public catalog in batches, with up to 160 strings per URL and 1,500 proposals per review. No provider calls. JavaScript and AJAX are not executed.','ait-multilingual-translate').'</p>';
+        if (!empty(aitmt_fallback_options()['scanner_exclusions'])) {
+            echo '<p class="notice notice-info inline">'.esc_html(AITMT_Start::t('Field exclusions prevent automatic recovery from raw HTML. Check public translations on the Overview tab.','При исключённых полях восстановление из HTML ограничено. Проверка переводов доступна в обзоре.','გამონაკლისების გამო აღდგენა შეზღუდულია.')).' <a href="'.esc_url(AITMT_Workspace::url('',array(),'aitmt-coverage')).'">'.esc_html(AITMT_Start::t('Overview','Обзор','მიმოხილვა')).' →</a></p>';
+        }
         $s=get_transient(self::key());
         echo '<div id="aitmt-scan-controls" data-revision="'.esc_attr($s['revision']??'').'">';
         if(!$s){self::button('start',__('Preview public pages','ait-multilingual-translate'));}

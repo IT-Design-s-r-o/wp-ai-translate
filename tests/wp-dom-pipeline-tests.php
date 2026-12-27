@@ -53,6 +53,8 @@ try {
 		. '<div data-ai-private><span>Excluded private data</span></div>'
 		. '<script>window.secret = "Do not translate";</script>'
 		. '<template><p>Template content</p></template>'
+		. '<button aria-label="View details">View itinerary</button>'
+		. '<form class="elementor-form"><input type="text" placeholder="Your name" value="Visitor input"><button type="submit"><span>Request guide</span></button></form>'
 		. '<form action="/checkout" data-url="/technical-endpoint"><button aria-label="Submit order">Checkout</button></form>'
 		. '<a href="/about" data-href="/technical-about">About us</a>'
 		. '</body></html>';
@@ -76,7 +78,15 @@ try {
 	$joined = implode( "\n", $texts );
 
 	aitmt_wp_dom_test_assert( in_array( 'Visible heading', $texts, true ), 'Visible heading must be collected.' );
-	aitmt_wp_dom_test_assert( in_array( 'Checkout', $texts, true ), 'Visible button text must be collected.' );
+	aitmt_wp_dom_test_assert( in_array( 'View itinerary', $texts, true ), 'Visible public button text must be collected.' );
+	aitmt_wp_dom_test_assert( ! in_array( 'Checkout', $texts, true ), 'The general collector must skip checkout forms.' );
+	aitmt_wp_dom_test_assert( ! in_array( 'Request guide', $texts, true ), 'Form display labels have their own collector.' );
+	aitmt_wp_dom_test_assert( ! in_array( 'Submit order', wp_list_pluck( $attribute_nodes, 'source' ), true ), 'The checkout form must stay private.' );
+	$labels = AITMT_Quality::form_labels( $dom, '', '', $protected, true );
+	foreach ( array( 'Your name', 'Request guide' ) as $label ) {
+		aitmt_wp_dom_test_assert( isset( $labels[ aitmt_fallback_translation_hash( $label ) ] ), 'Missing public Elementor label.' );
+	}
+	aitmt_wp_dom_test_assert( 2 === count( $labels ) && ! isset( $labels[ aitmt_fallback_translation_hash( 'Visitor input' ) ] ), 'Only authored Elementor labels may be displayed.' );
 	aitmt_wp_dom_test_assert( in_array( 'About us', $texts, true ), 'Visible link text must be collected.' );
 	aitmt_wp_dom_test_assert( false === strpos( $joined, 'AITMTPROTECTED_' ), 'Request-local protected placeholders must never be collected or sent to a provider.' );
 	aitmt_wp_dom_test_assert( false === strpos( $joined, 'Do not translate' ), 'Script text must never be collected.' );
@@ -90,7 +100,7 @@ try {
 	aitmt_wp_dom_test_assert( ! in_array( 'action', $attrs, true ), 'Form actions must not be collected.' );
 
 	aitmt_fallback_rewrite_dom_links( $dom, 'de-CH' );
-	$form = $dom->getElementsByTagName( 'form' )->item( 0 );
+	$form = $dom->getElementsByTagName( 'form' )->item( 1 );
 	$link = $dom->getElementsByTagName( 'a' )->item( 0 );
 	aitmt_wp_dom_test_assert( '/checkout' === $form->getAttribute( 'action' ), 'Form action must remain byte-identical.' );
 	aitmt_wp_dom_test_assert( '/technical-endpoint' === $form->getAttribute( 'data-url' ), 'Form data URL must remain byte-identical.' );

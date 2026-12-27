@@ -201,6 +201,9 @@ try {
 			aitmt_wp_http_test_assert( 1 === $request_count, $provider_id . ' / ' . $case . ' must make exactly one mocked request.' );
 			if ( 'success' === $case ) {
 				aitmt_wp_http_test_assert( is_array( $result ) && 2 === count( $result ), $provider_id . ' success response was not parsed.' );
+			} elseif ( 'partial' === $case && 'yandex_translate' === $provider_id ) {
+				// The positional API does not identify which response was omitted.
+				aitmt_wp_http_test_assert( is_wp_error( $result ) && 'aitmt_yandex_translate_parse_error' === $result->get_error_code(), 'Reject incomplete Yandex positional results.' );
 			} elseif ( 'partial' === $case ) {
 				aitmt_wp_http_test_assert( is_array( $result ) && 1 === count( $result ) && isset( $result['one'] ), $provider_id . ' partial batch was not preserved.' );
 			} else {

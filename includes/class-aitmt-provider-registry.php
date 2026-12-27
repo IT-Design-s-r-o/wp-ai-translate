@@ -144,6 +144,16 @@ final class AITMT_Provider_Registry {
 				'supports_tone'     => true,
 				'callback'          => 'aitmt_fallback_openai_translate_batch',
 			),
+			'mymemory' => array(
+				'name' => 'MyMemory',
+				'endpoint' => 'https://api.mymemory.translated.net/get',
+				'default_model' => 'MyMemory',
+				'models' => array( 'MyMemory' ),
+				'credential_fields' => array(),
+				'max_batch_size' => 1,
+				'timeout' => 15,
+				'callback' => array( 'AITMT_MyMemory', 'translate' ),
+			),
 			'gemini' => array(
 				'name'              => 'Google Gemini',
 				'endpoint'          => 'https://generativelanguage.googleapis.com/v1beta/models/',
@@ -194,7 +204,7 @@ final class AITMT_Provider_Registry {
 				'endpoint'          => 'https://translate.api.cloud.yandex.net/translate/v2/translate',
 				'default_model'     => 'Yandex Cloud Translate v2',
 				'models'            => array( 'Yandex Cloud Translate v2' ),
-				'credential_fields' => array( 'api_key', 'folder_id' ),
+				'credential_fields' => array( 'api_key' ),
 				'supports_tone'     => false,
 				'callback'          => 'aitmt_fallback_yandex_translate_batch',
 			),
@@ -254,6 +264,9 @@ final class AITMT_Provider_Registry {
 			$config['badges']          = ! empty( $config['supports_tone'] )
 				? array( 'Tone of Voice', 'HTML Aware', 'Batch Support' )
 				: array( 'Fast', 'Batch Support' );
+			if ( 'mymemory' === $provider_id ) {
+				$config['badges'] = array( __( 'No API key required', 'ait-multilingual-translate' ), '500 B' );
+			}
 			$providers[ $provider_id ] = new AITMT_Function_Provider_Adapter( $config );
 		}
 

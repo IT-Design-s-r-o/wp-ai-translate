@@ -1,0 +1,10 @@
+Public beta 0.4.30
+Install archive verified against 342 files. No commercial credentials used.
+WordPress 7.2 / PHP 8.4.29 / SQLite: installed over 0.4.8 using WP-CLI.
+WordPress Playground 6.5.5 / PHP 7.4, 8.3 and 8.5: upgrade paths from 0.4.29.
+Playground regression tests with mock responses, no live provider billing.
+Plugin Check 2.2.0 in update mode: 0 errors, 559 warnings. Warnings remain under review.
+The form tests use representative markup and fixtures. A real Elementor Pro deployment, MySQL/MariaDB, live billing and full store integration require staging verification.
+Six dependency-free PHP groups passed. The registry expectation includes MyMemory.
+The WordPress DOM integration test checks ordinary public buttons, skipped checkout forms and the separate Elementor label collector. It passed.
+The mocked provider suite rejects incomplete positional Yandex results and preserves keyed partial results. It passed.

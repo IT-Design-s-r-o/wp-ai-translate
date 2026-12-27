@@ -1,0 +1,17 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: php tests/run.php
+      - run: python3 build.py
+      - run: find assets -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - run: npm ci && npm test
+        working-directory: tests

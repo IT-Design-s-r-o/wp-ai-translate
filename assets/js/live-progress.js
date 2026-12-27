@@ -62,7 +62,40 @@
     });
     async function poll() {
         if (!document.hidden) {
-            try { live.innerHTML = await request({action:'aitmt_live_status',_ajax_nonce:live.dataset.nonce}); }
+            try {
+                const panel = live.querySelector('[data-tick]');
+                const nonce = panel && panel.dataset.tick;
+                const html = await request(nonce ? {action:'aitmt_worker_tick',_ajax_nonce:nonce} : {action:'aitmt_live_status',_ajax_nonce:live.dataset.nonce});
+                if (!live.contains(document.activeElement)) {
+                    const opened = live.querySelector('.aq-details[open]');
+                    const lastState = live.querySelector('[data-worker-status]')?.dataset.workerStatus;
+                    const previous = live.querySelector('[data-progress-id]');
+                    live.innerHTML = html;
+                    const details = live.querySelector('.aq-details');
+                    if (opened && details) details.open = true;
+                    const current = live.querySelector('[data-progress-id]');
+                    const refresh = document.querySelector('[data-au-refresh]');
+                    if (current && previous && refresh && current.dataset.progressId !== previous.dataset.progressId) {
+                        refresh.hidden = false;
+                    }
+                    const status = live.querySelector('[data-worker-status]');
+                    if (status && lastState !== status.dataset.workerStatus) {
+                        document.dispatchEvent(new CustomEvent('aitmt:worker-state',{detail:status.dataset.workerStatus}));
+                    }
+                    if (status && lastState !== status.dataset.workerStatus && ['completed','run_limit'].includes(status.dataset.workerStatus)) {
+                        document.dispatchEvent(new Event('aitmt:finished'));
+                    }
+                    const box = live.closest('#aitmt-worker');
+                    if (status && box) box.dataset.status = status.dataset.workerStatus;
+                    const control = document.querySelector('#aitmt-start .as-control button');
+                    if (status && control) {
+                        const state = status.dataset.workerStatus;
+                        control.hidden = control.value === 'pause'
+                            ? !(state === 'running' || state.startsWith('waiting_for_'))
+                            : state !== 'paused';
+                    }
+                }
+            }
             catch (e) { if (!failed && !busy) note.textContent = live.dataset.retry; }
             if (!active && !busy && !failed && controls()) await step('status');
             else if (active && !busy && !failed && !timer) await step('status');

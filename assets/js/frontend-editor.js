@@ -23,6 +23,12 @@
     var autoButton = document.createElement('button');
     var cancelButton = document.createElement('button');
     var currentTarget = null;
+    var epoch = 0;
+    var source = document.createElement('div');
+    var sourceLabel = document.createElement('strong');
+    var editLabel = document.createElement('label');
+    var note = document.createElement('div');
+    var helpLink = document.createElement('a');
 
     toolbar.className = 'aitmt-inline-editor-toolbar';
     toolbar.setAttribute('data-aitmt-no-translate', '1');
@@ -71,7 +77,28 @@
     modalActions.appendChild(autoButton);
     modalActions.appendChild(saveButton);
     dialog.appendChild(modalTitle);
+    dialog.setAttribute('aria-labelledby','aitmt-dialog-heading');
+    modalTitle.id = 'aitmt-dialog-heading';
+    source.className = 'aitmt-dialog-source';
+    source.dir = 'auto';
+    textarea.dir = 'auto';
+    textarea.id = 'aitmt-editor-value';
+    editLabel.htmlFor = textarea.id;
+    sourceLabel.textContent = (config.sourceLabel || 'Source') + ' · ' + (config.sourceLanguage || '').toUpperCase();
+    editLabel.textContent = (config.translationLabel || 'Translation') + ' · ' + (config.targetLanguage || '').toUpperCase();
+    note.className = 'aitmt-dialog-note';
+    note.textContent = (config.providerName || '') + ' · ' + (config.paidLabel || '');
+    helpLink.textContent = (config.providerLabel || 'Settings') + ' →';
+    helpLink.href = config.providerSettings || '#';
+    helpLink.target = '_blank';
+    helpLink.rel = 'noopener noreferrer';
+    helpLink.hidden = true;
+    dialog.appendChild(sourceLabel);
+    dialog.appendChild(source);
+    dialog.appendChild(editLabel);
     dialog.appendChild(textarea);
+    dialog.appendChild(note);
+    dialog.appendChild(helpLink);
     dialog.appendChild(modalNotice);
     dialog.appendChild(modalActions);
     modal.appendChild(dialog);
@@ -156,7 +183,11 @@
     });
 
     function openEditor(target) {
+        epoch++;
         currentTarget = target;
+        source.textContent = decodeSource(target.getAttribute('data-aitmt-source') || '') || target.textContent;
+        helpLink.hidden = true;
+        modalNotice.classList.remove('is-error');
         textarea.value = target.textContent;
         modalNotice.textContent = '';
         resizeTextarea();
@@ -170,6 +201,8 @@
     }
 
     function closeEditor() {
+        epoch++;
+        textarea.readOnly = false;
         modal.classList.remove('is-open');
         modal.setAttribute('aria-hidden', 'true');
         currentTarget = null;
@@ -183,6 +216,9 @@
 
     function setLoading(loading, message) {
         modal.classList.toggle('is-loading', loading);
+        textarea.readOnly = loading;
+        modalNotice.classList.remove('is-error');
+        helpLink.hidden = true;
         saveButton.disabled = loading;
         autoButton.disabled = loading;
         cancelButton.disabled = loading;
@@ -210,6 +246,7 @@
 
         setLoading(true, config.translatingLabel || 'AI translating...');
 
+        var request = epoch;
         fetch(config.ajaxUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -220,6 +257,7 @@
                 return {ok: response.ok, status: response.status, payload: payload};
             });
         }).then(function (result) {
+            if (request !== epoch) return;
             var payload = result.payload || {};
             var data = payload.data || {};
 
@@ -232,7 +270,10 @@
             setLoading(false, data.message || config.translationReadyLabel || 'AI Translation Ready');
             textarea.focus();
         }).catch(function (error) {
+            if (request !== epoch) return;
             setLoading(false, error && error.message ? error.message : (config.translateFailedLabel || 'Translation failed. Please try again.'));
+            modalNotice.classList.add('is-error');
+            helpLink.hidden = !config.providerSettings;
         });
     }
 
@@ -249,6 +290,7 @@
         status.textContent = '...';
         setLoading(true, config.savingLabel || 'Saving...');
 
+        var request = epoch;
         fetch(config.ajaxUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -266,6 +308,7 @@
             }
 
             target.textContent = nextText;
+            if (request !== epoch) return;
             closeEditor();
             status.textContent = config.savedLabel || 'Saved';
             setTimeout(function () {
@@ -274,6 +317,7 @@
                 }
             }, 1600);
         }).catch(function () {
+            if (request !== epoch) return;
             status.textContent = config.errorLabel || 'Error';
             setLoading(false, config.errorLabel || 'Error');
         });
